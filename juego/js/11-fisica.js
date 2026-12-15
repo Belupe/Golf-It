@@ -99,39 +99,48 @@
     if (vn < 0) { const jj = -1.12 * vn; s.vx += jj * nr * ux; s.vz += jj * nr * uz; s.vy += jj * ny; if (s.vy > 0) s.vy *= 0.45; if (live && -vn > 0.6) Snd.rim(); }
     return true;
   }
-  // Choque contra las bolas de los demás jugadores en línea (misma masa). Su bola la mueve su propio
-  // navegador, así que le mandamos el empujón con un mensaje 'bump' y él lo aplica.
+  // Choques entre bolas en línea (todas pesan lo mismo). Cada bola la mueve el navegador de su dueño:
+  // - si la otra bola está parada, calculo el choque entero: yo me freno y a ella le mando el empujón ('bump');
+  // - si las dos se mueven, cada navegador calcula solo lo que le pasa a su propia bola (así no se aplica dos veces).
+  const BALL_E = 0.9;   // rebote entre bolas: 1 = perfecto (yo me paro del todo en un choque de frente)
   function collideGhosts(s) {
     if (mode !== 'online' || !ghosts.size) return;
     const st = course.start, now = simTime;
     for (const [id, g] of ghosts) {
-      if (g.done || !g.seen || id === net.id) continue;
+      if (g.done || !g.seen || id === net.id || now < (g.noHit || 0)) continue;
       if ((g.x - st.x) ** 2 + (g.z - st.z) ** 2 < 0.36) continue;      // en la salida no se choca (todos empiezan ahí)
       const dx = s.x - g.x, dy = s.y - g.y, dz = s.z - g.z, d2 = dx * dx + dy * dy + dz * dz, minD = 2 * R;
       if (d2 >= minD * minD || d2 < 1e-8) continue;
-      const d = Math.sqrt(d2), nx = dx / d, nz = dz / d, nh = Math.hypot(nx, nz) || 1, ux = nx / nh, uz = nz / nh;
+      const nh = Math.hypot(dx, dz) || 1, ux = dx / nh, uz = dz / nh;      // dirección del choque (en el suelo)
       s.x = g.x + ux * minD; s.z = g.z + uz * minD;
-      const vn = s.vx * ux + s.vz * uz;
+      const gvx = g.mv ? (g.vx || 0) : 0, gvz = g.mv ? (g.vz || 0) : 0;
+      const vn = (s.vx - gvx) * ux + (s.vz - gvz) * uz;                  // velocidad con la que nos acercamos
       if (vn >= 0) continue;
-      if (g.mv) { s.vx -= 1.7 * vn * ux; s.vz -= 1.7 * vn * uz; }   // la otra también se mueve: rebote simple
-      else {
-        // choque elástico (e = 0,9): casi toda la velocidad en la dirección del choque pasa a la otra bola
-        const e = 0.9, mine = vn * (1 - e) / 2, theirs = vn * (1 + e) / 2;
-        s.vx += (mine - vn) * ux; s.vz += (mine - vn) * uz;
-        if (now - (g.bumpT || -9) > 0.25) { g.bumpT = now; net.send({ t: 'bump', to: id, vx: +(theirs * ux).toFixed(3), vz: +(theirs * uz).toFixed(3) }); }
-      }
-      Snd.wall(-vn);
+      const j = -(1 + BALL_E) / 2 * vn;                                   // impulso para cada bola (misma masa)
+      s.vx += j * ux; s.vz += j * uz;                                     // yo: me freno (o reboto)
+      if (!g.mv) {
+        // la otra estaba parada: sale empujada. Se lo mando y la muevo ya en mi pantalla para que no haya retraso.
+        const bvx = -j * ux, bvz = -j * uz;
+        net.send({ t: 'bump', to: id, vx: +bvx.toFixed(3), vz: +bvz.toFixed(3) });
+        g.mv = true; g.vx = bvx; g.vz = bvz; g.posAt = performance.now(); g.noHit = now + 0.25;
+        if (now - (g.toastT || -9) > 3) { g.toastT = now; const p = net.st && net.st.players.find(x => x.id === id); toast('😈 ¡Empujón a ' + esc(p ? p.name : 'otro jugador') + '!', 1200); }
+      } else g.noHit = now + 0.12;
+      Snd.wall(Math.min(8, -vn * 1.2));
     }
   }
-  // Me ha dado la bola de otro jugador: mi bola sale con esa velocidad (no cuenta como golpe).
-  function gotBumped(vx, vz) {
+  // Me ha dado la bola de otro jugador: mi bola sale con ese empujón (no cuenta como golpe).
+  function gotBumped(vx, vz, fromId) {
     if (state !== 'play' || ball.respawning || ball.inHole || net.sentHoled) return;
     const sp = Math.hypot(vx, vz); if (!(sp > 0.05)) return;
     const k = Math.min(1, MAX_SPEED / sp); vx *= k; vz *= k;
+    Snd.wall(Math.min(8, sp * 1.2));
+    const g = ghosts.get(fromId); if (g) g.noHit = simTime + 0.25;      // que no vuelva a chocar con la misma bola enseguida
     if (ball.moving) { ball.vx += vx; ball.vz += vz; return; }
     ball.vx = vx; ball.vz = vz; ball.vy = 0;
     ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.ridePlat = null;
-    aim.dragging = false; toast('💥 ¡Te han dado!');
+    aim.dragging = false;
+    const p = net.st && net.st.players.find(x => x.id === fromId);
+    toast('💥 ¡Te ha empujado ' + esc(p ? p.name : 'otro jugador') + '!', 1600);
   }
   const _wb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 };
   function integrate(s, dt, t, live) {

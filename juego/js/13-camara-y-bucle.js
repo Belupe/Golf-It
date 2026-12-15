@@ -113,6 +113,8 @@
     for (const g of ghosts.values()) {
       if (!g.model) continue;
       const f = 1 - Math.pow(0.001, dt);
+      // entre mensaje y mensaje, la bola del otro sigue avanzando con su velocidad (hasta 0,3 s)
+      if (g.mv && g.posAt && performance.now() - g.posAt < 300) { g.tx += (g.vx || 0) * dt; g.tz += (g.vz || 0) * dt; }
       g.x = lerp(g.x, g.tx, f); g.y = lerp(g.y, g.ty, f); g.z = lerp(g.z, g.tz, f);
       g.model.root.position.set(g.x, g.y, g.z); g.model.deco.rotation.y = Math.atan2(camera.position.x - g.x, camera.position.z - g.z);
       g.model.root.visible = !g.done && mode === 'online';

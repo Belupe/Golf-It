@@ -85,7 +85,7 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 |---|---|---|
 | `hello` | cliente → sala | entra (nombre y aspecto de la bola) |
 | `start` | anfitrión → sala | empieza la partida |
-| `pos` | cliente → sala | posición de la bola |
+| `pos` | cliente → sala | posición de la bola y su velocidad (`vx`, `vz`) |
 | `aim` | cliente → sala | apuntado en vivo (para quien mira) |
 | `shot` | cliente → sala | golpe |
 | `holed` | cliente → sala | ha metido la bola |
@@ -114,7 +114,7 @@ Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
 
 - **Puertas** (`b.door`): son láminas finas. `collideDoor()` solo empuja la bola hacia los lados por la cara ancha, nunca hacia arriba. Antes se usaba la misma colisión que una caja y, al subir la puerta debajo de la bola, la levantaba o la dejaba atrapada dentro.
 - **Bola parada**: `restingContacts()` comprueba en cada paso si una puerta, un bloque móvil o un aspa se ha metido en la bola; si es así, la empuja y la pone en movimiento (no cuenta como golpe).
-- **Choques entre bolas** (multijugador en línea): `collideGhosts()` trata las bolas de los demás como esferas de la misma masa. Como cada bola la mueve el navegador de su dueño, al chocar se manda `{t:'bump', to, vx, vz}` y el otro aplica el empujón con `gotBumped()`. En la salida no se choca, porque todos empiezan en el mismo sitio.
+- **Choques entre bolas** (multijugador en línea): `collideGhosts()` trata las bolas de los demás como esferas de la misma masa (rebote `BALL_E = 0.9`). Si la otra bola está parada, quien choca calcula el choque entero: su bola se frena y a la otra le manda el empujón con `{t:'bump', to, vx, vz}`, que aplica `gotBumped()`. Si las dos se mueven, cada navegador calcula solo lo que le pasa a su bola, usando la velocidad que llega en los mensajes `pos` (que se mandan 20 veces por segundo mientras la bola se mueve). En la salida no se choca, porque todos empiezan en el mismo sitio.
 
 ## Cosas que no hay que romper
 

@@ -97,7 +97,8 @@ export class Room {
         this.startGame(m.holes);
         break;
       case 'pos':
-        this.broadcast({ t: 'pos', id, x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, m: m.m ? 1 : 0 }, id);
+        { const v = (x) => Math.max(-20, Math.min(20, +x || 0));
+          this.broadcast({ t: 'pos', id, x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, m: m.m ? 1 : 0, vx: v(m.vx), vz: v(m.vz) }, id); }
         break;
       case 'aim': {
         // cómo apunta y su cámara (para los que le están mirando)

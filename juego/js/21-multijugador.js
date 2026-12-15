@@ -48,10 +48,11 @@
       this.send({ t: 'aim', a: +aim.angle.toFixed(3), p: +pw.toFixed(3), y: +cam.yaw.toFixed(3), pi: +cam.pitch.toFixed(3), d: +cam.dist.toFixed(2) });
     },
     tickPos(dt) {
-      this.posT += dt; if (this.posT < 0.1) return; this.posT = 0;
+      // 20 veces por segundo mientras la bola se mueve (para que los choques entre bolas sean precisos), 10 parada
+      this.posT += dt; if (this.posT < (ball.moving ? 0.05 : 0.1)) return; this.posT = 0;
       const s = `${ball.x.toFixed(2)},${ball.y.toFixed(2)},${ball.z.toFixed(2)}`;
       if (s === this.lastPos) return; this.lastPos = s;
-      this.send({ t: 'pos', x: +ball.x.toFixed(3), y: +ball.y.toFixed(3), z: +ball.z.toFixed(3), m: ball.moving ? 1 : 0 });
+      this.send({ t: 'pos', x: +ball.x.toFixed(3), y: +ball.y.toFixed(3), z: +ball.z.toFixed(3), m: ball.moving ? 1 : 0, vx: +ball.vx.toFixed(2), vz: +ball.vz.toFixed(2) });
     },
     onMsg(m) {
       switch (m.t) {
@@ -62,8 +63,8 @@
         case 'aim': { const g = ghosts.get(m.id); if (g) g.aim = { a: m.a, p: m.p, y: m.y, pi: m.pi, d: m.d }; break; }
         case 'shot': { const g = ghosts.get(m.id); if (g) { g.strokes = m.strokes; if (g.aim) g.aim.p = -1; } if (state === 'spectate') specBar(); break; }
         case 'react': { if (m.id !== this.id) specGotReact(m); break; }
-        case 'bump': { if (m.to === this.id) gotBumped(+m.vx || 0, +m.vz || 0); break; }
-        case 'pos': { const g = ghosts.get(m.id); if (g) { g.mv = !!m.m; g.tx = m.x; g.ty = m.y; g.tz = m.z; if (!g.seen) { g.x = m.x; g.y = m.y; g.z = m.z; g.seen = true; } } break; }
+        case 'bump': { if (m.to === this.id) gotBumped(+m.vx || 0, +m.vz || 0, m.id); break; }
+        case 'pos': { const g = ghosts.get(m.id); if (g) { g.mv = !!m.m; g.vx = +m.vx || 0; g.vz = +m.vz || 0; g.posAt = performance.now(); g.tx = m.x; g.ty = m.y; g.tz = m.z; if (!g.seen) { g.x = m.x; g.y = m.y; g.z = m.z; g.seen = true; } } break; }
         case 'holed': { const g = ghosts.get(m.id); const p = this.st && this.st.players.find(x => x.id === m.id); if (g) { g.done = true; g.strokes = m.strokes; } if (spec.id === m.id && state === 'spectate') setTimeout(() => specNext(1, true), 1300); if (m.id !== this.id && p) toast(`⛳ ${p.name}: ${m.strokes} golpe${m.strokes === 1 ? '' : 's'}`, 1600); break; }
         case 'left': { const g = ghosts.get(m.id); if (g && g.model) disposeBallModel(g.model); ghosts.delete(m.id); break; }
         case 'holeEnd': { state = 'result'; $('#turnTag').style.display = 'none'; const ps = m.players.map(p => ({ name: p.name + (p.id === this.id ? ' (tú)' : ''), scores: p.scores })); modal(`<h2>Clasificación · hoyo ${m.idx + 1}</h2>${scoreTable(ps, m.idx)}<div class="center" style="margin-top:10px;color:#bcd3ff;font-weight:700">El siguiente hoyo empieza enseguida…</div>`, [{ label: 'Salir de la sala', cls: 'dark', fn: () => { this.leave(); openMenu(); } }], true); break; }
