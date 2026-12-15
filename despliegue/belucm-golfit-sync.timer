@@ -1,0 +1,11 @@
+# Cada minuto comprueba si main ha cambiado en GitHub
+[Unit]
+Description=Hoyo 2000 · sincronizar con GitHub cada minuto
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target

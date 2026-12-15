@@ -1,0 +1,11 @@
+# Mira si hay cambios nuevos en main y, si los hay, actualiza el juego (lo lanza belucm-golfit-sync.timer)
+[Unit]
+Description=Hoyo 2000 · sincronizar con GitHub (main)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/nach/belucm-golfit
+ExecStart=/bin/sh /home/nach/belucm-golfit/despliegue/actualizar.sh
+TimeoutStartSec=600

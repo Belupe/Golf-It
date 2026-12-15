@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "description": "Servidor de Hoyo 2000: web, API y salas en línea",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/index.js"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.2"
   }
 }

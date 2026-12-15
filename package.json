@@ -2,7 +2,9 @@
   "name": "hoyo2000",
   "private": true,
   "description": "Hoyo 2000 · Minigolf 3D en el navegador",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "node herramientas/dev.mjs",
     "build": "node herramientas/construir.mjs",
@@ -11,6 +13,6 @@
     "postinstall": "npm --prefix servidor install --omit=dev --no-audit --no-fund"
   },
   "devDependencies": {
-    "esbuild": "^0.24.0"
+    "esbuild": "^0.28.2"
   }
 }

@@ -1,26 +1,27 @@
 # Despliegue
 
-El juego corre **directamente con Node.js** (sin Docker) como un servicio systemd en el servidor `ubuntu-sv1` (192.168.8.214), y sale a internet como **https://golfit.belucm.me** por el túnel de Cloudflare `ubuntu-SR`. Un solo proceso sirve la web y la API en el mismo dominio.
+El juego corre **directamente con Node.js** como un servicio systemd en el servidor `ubuntu-sv1` (192.168.8.214), y sale a internet como **https://golfit.belucm.me** por el túnel de Cloudflare `ubuntu-SR`. Un solo proceso sirve la web y la API en el mismo dominio.
 
 | Qué | Dónde |
 |---|---|
 | Código | `/home/nach/belucm-golfit` (este repositorio) |
 | Base de datos | `/home/nach/belucm-golfit-datos/hoyo2000.sqlite` (lo único que hay que copiar) |
 | Servicio | `belucm-golfit.service` (`despliegue/belucm-golfit.service`), puerto **8470** |
+| Actualización automática | `belucm-golfit-sync.timer` (cada minuto, desde `main`) |
 | Salud | `curl http://127.0.0.1:8470/healthz` |
 | Registros | `journalctl -u belucm-golfit -f` |
 
 ## Actualizar
 
-En el servidor:
+**Se actualiza solo.** Lo que se publica es siempre la rama `main`. El temporizador `belucm-golfit-sync.timer` mira GitHub cada minuto y, si `main` ha cambiado:
 
-```
-cd /home/nach/belucm-golfit
-sh despliegue/actualizar.sh          # la rama en la que está
-sh despliegue/actualizar.sh main     # o una rama concreta
-```
+1. baja los cambios (las dependencias solo se reinstalan si han cambiado);
+2. pasa las comprobaciones (`comprobar.js` y `probar-servidor.mjs`); si fallan, vuelve a la versión anterior, el juego sigue funcionando y esa versión no se reintenta;
+3. construye la web y reinicia el servicio.
 
-Baja lo último, instala dependencias, pasa las comprobaciones (si fallan, **no** reinicia y sigue la versión anterior), construye la web y reinicia el servicio.
+Así que para publicar un cambio basta con aceptarlo en `main`: en un minuto está en golfit.belucm.me.
+
+Para ver lo que ha hecho: `journalctl -u belucm-golfit-sync -n 30`. Para forzarlo a mano: `sudo sh despliegue/actualizar.sh --forzar`.
 
 ## Instalar desde cero
 
