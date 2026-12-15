@@ -1,0 +1,10 @@
+# Se generan al construir: no se suben
+salida/
+web/public/index.html
+web/public/three-r160.min.js
+node_modules/
+.wrangler/
+.dev.vars
+*.log
+.DS_Store
+Thumbs.db

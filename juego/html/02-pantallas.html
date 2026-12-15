@@ -1,0 +1,133 @@
+
+</head>
+<body>
+<div id="boot" style="position:fixed;inset:0;z-index:99;display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(#5fb4f0,#2f86ff);color:#fff;font:900 46px Trebuchet MS,system-ui,sans-serif;text-shadow:0 3px 0 rgba(0,0,0,.25)">⛳ Hoyo 2000<div style="font-size:17px;margin-top:12px;opacity:.9">Cargando…</div></div>
+<canvas id="c"></canvas>
+
+<!-- ===================== MENÚ ===================== -->
+<div id="menu" class="screen">
+  <div class="tl">
+    <div class="coins"><span class="coin"></span><span class="coinVal">0</span></div>
+    <div class="namebox"><input id="playerName" maxlength="16" spellcheck="false"><button id="btnEditName">✏️</button><button id="btnAcc" title="Iniciar sesión">🔑</button></div>
+    <div class="lvl"><div class="shield lvlVal">1</div><div class="xpbar"><i class="xpFill"></i></div></div>
+  </div>
+  <div class="logo"><div class="l1">HOYO</div><div class="l2">2000</div></div>
+  <div class="side">
+    <button class="sideb" id="btnDaily7"><span class="ic">🎁</span>Recompensas<br>diarias<span class="dot" id="dotDaily"></span></button>
+    <button class="sideb" id="btnWheel"><span class="ic">🎡</span>Ruleta de la<br>suerte<span class="dot" id="dotWheel"></span></button>
+    <button class="sideb" id="btnMissions"><span class="ic">🎯</span>Misiones<span class="dot" id="dotMissions"></span></button>
+    <button class="sideb" id="btnSocial"><span class="ic">👥</span>Torneo y<br>amigos<span class="dot" id="dotSocial"></span></button>
+    <button class="sideb" id="btnInstall" style="display:none"><span class="ic">📲</span>Instalar<br>la app</button>
+  </div>
+  <div class="center">
+    <button class="gbtn y bigplay" id="btnPlay"><span>▶ CARRERA</span><small id="playSub">Hoyo 1 · 2.700 hoyos</small></button>
+    <div class="row2">
+      <button class="gbtn" id="btnMP">👥 Multijugador<small>En línea, salas o robots</small></button>
+      <button class="gbtn" id="btnDailyHole">📅 Diario<small id="dailySub">Reinicio: --:--:--</small></button>
+    </div>
+  </div>
+  <div class="bl">
+    <button class="gbtn dark" id="btnEditor">⛳ Editor de hoyos</button>
+    <button class="gbtn dark" id="btnShop">🎨 Personalizar pelota</button>
+  </div>
+  <div class="br">
+    <button class="rbtn" id="btnHelp">❓<small>AYUDA</small></button>
+    <button class="rbtn" id="btnSettings">⚙️<small>AJUSTES</small></button>
+  </div>
+  <div class="ver">Hoyo 2000 · versión 6 (11-11-2026) · misiones</div>
+</div>
+
+<!-- ===================== CARRERA ===================== -->
+<div id="career" class="screen">
+  <div class="starcount"><span class="bigstar">★</span><span id="careerStars">0 / 8100</span></div>
+  <div class="topbar t">Carrera</div>
+  <div id="campoPanel" class="panel">
+    <select id="worldSel" class="wsel"></select>
+    <div class="ch"><span id="campoTitle">Campo 1</span><span><span id="campoStars">0/27</span> <span class="bigstar" style="font-size:20px">★</span></span></div>
+    <div class="cn" id="campoName">—</div>
+    <div class="grid9" id="grid9"></div>
+    <div class="navrow">
+      <button class="gbtn" id="campoPrev">◀</button>
+      <span class="num" id="campoNum">1 / 300</span>
+      <button class="gbtn" id="campoNext">▶</button>
+    </div>
+  </div>
+  <div id="previewInfo"><div class="pi1" id="pvTitle">Hoyo 1</div><div class="pi2" id="pvSub">Par 2</div></div>
+  <div class="bottombar">
+    <button class="gbtn homeb" id="careerHome">🏠</button>
+    <button class="gbtn" id="careerComm" style="white-space:nowrap">🌍 Comunidad</button>
+    <div class="tip">Gana estrellas, desbloquea campos y domina cada hoyo.</div>
+    <button class="gbtn y tocar" id="careerPlay">▶ Jugar</button>
+  </div>
+</div>
+
+<!-- ===================== PERSONALIZAR ===================== -->
+<div id="shop" class="screen">
+  <div class="starcount"><span class="coin"></span><span class="coinVal">0</span></div>
+  <div id="shopTitle">Gorra</div>
+  <div id="tryBar"></div>
+  <div class="spanel panel">
+    <div class="tabs">
+      <button class="back" id="shopBack">◀</button>
+      <button data-tab="hat" class="on" title="Sombreros">🎩</button>
+      <button data-tab="trail" title="Estelas">〰️</button>
+      <button data-tab="color" title="Colores">🎨</button>
+      <button data-tab="face" title="Caras">🙂</button>
+    </div>
+    <div class="items" id="shopItems"></div>
+  </div>
+</div>
+
+<!-- ===================== EDITOR ===================== -->
+<div id="editor" class="screen">
+  <div id="edTop">
+    <button class="gbtn dark" id="edExit">◀ Salir</button>
+    <input id="edTitle" placeholder="Título" maxlength="24" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+    <span>Par</span><input id="edPar" class="n" type="number" min="1" max="20" value="3">
+    <select id="edTheme" style="background:#0f2a66;color:#fff;border:0;border-radius:6px;padding:6px;font-weight:800"></select>
+    <button class="gbtn g" id="edTest">▶ Probar</button>
+    <button class="gbtn y" id="edSend">📨 Enviar</button>
+    <button class="gbtn" id="edSave">💾 Guardar</button>
+    <button class="gbtn" id="edList">📂 Mis hoyos</button>
+    <button class="gbtn" id="edExport">📤 Exportar</button>
+    <button class="gbtn" id="edImport">📥 Importar</button>
+    <button class="gbtn r" id="edNew">🗑️ Nuevo</button>
+  </div>
+  <div id="edLeft"></div>
+  <canvas id="edCv"></canvas>
+  <div id="edInfo"></div>
+  <div id="edCareerBar"></div>
+</div>
+
+<!-- ===================== HUD ===================== -->
+<div id="hud">
+  <div class="hudtl">
+    <div class="pname"><span>👤</span><span id="hudName">Jugador</span></div>
+  </div>
+  <div class="hudtr"><span id="hudCourse">1/9 Campo</span><small id="hudWorld">Mundo 1</small></div>
+  <div id="turnTag"></div>
+  <div id="botBar"><button class="gbtn" id="botFast">⏩ x2</button><button class="gbtn y" id="botSkip">⏭ Saltar turno</button></div>
+  <div id="botSay"></div>
+  <div id="specBar"></div>
+  <div id="keys"><span><b>←</b><b>→</b> dirección</span><span><b>↑</b><b>↓</b> fuerza</span><span><b>Espacio</b> golpear</span><span><b>C</b> cámara</span><span><b>R</b> reiniciar</span></div>
+  <div class="hudbl">
+    <div class="r">⏱️ <span id="hudTime">--.--</span></div>
+    <div class="r">⛳ <span id="hudPar">Par: 2</span> · <span id="hudStrokes">Golpes 0</span></div>
+    <div class="lvl"><div class="shield lvlVal">1</div><div class="xpbar"><i class="xpFill"></i></div></div>
+  </div>
+  <div class="hudbr interact">
+    <button class="rbtn" id="btnZoomIn">🔍<small>+</small></button>
+    <button class="rbtn" id="btnZoomOut">🔎<small>−</small></button>
+    <button class="rbtn" id="btnCam">📷<small>C</small></button>
+    <button class="rbtn" id="btnMenu">⚙️<small>Esc</small></button>
+  </div>
+  <div id="power"><div id="powerFill"></div><span id="powerPct">55%</span></div>
+  <div id="hint"></div>
+  <div id="banner"></div>
+  <div id="toast"></div>
+  <div id="offArrow"><div class="a"></div><div class="d"></div></div>
+</div>
+
+<!-- modal genérico -->
+<div class="modalwrap" id="modalWrap"><div class="modal panel" id="modal"></div></div>
+
