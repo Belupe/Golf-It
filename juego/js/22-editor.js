@@ -121,7 +121,7 @@
       if (e.o === 'door') { const dv = DIRS[e.d || 0], along = dv[0] !== 0, hx = along ? 0.07 : 0.5, hz = along ? 0.5 : 0.07; blocks.push({ x0: i + 0.5 - hx, x1: i + 0.5 + hx, z0: j + 0.5 - hz, z1: j + 0.5 + hz, y0: y - 0.4, y1: y + 0.36, kind: 'door', door: { base: y, h: 0.36, speed: 1.4, phase: (i * 5 + j * 3) % 6 } }); }
       if (e.o === 'snail' || e.o === 'pendulum' || e.o === 'windmill' || e.o === 'loop') {
         const dv = DIRS[e.d || 0], axis = dv[0] !== 0 ? 'x' : 'z', ph = (i * 5 + j * 3) % 6;
-        if (e.o === 'loop') critters.push({ kind: 'loop', x: i + 0.5, z: j + 0.5, y, fx: dv[0], fz: dv[1], r: 0.55 });
+        if (e.o === 'loop') critters.push({ kind: 'loop', x: i + 0.5, z: j + 0.5, y, fx: dv[0], fz: dv[1], r: 0.85, W: 1 });
         else if (e.o === 'snail') critters.push({ kind: 'snail', x: i + 0.5, z: j + 0.5, y, axis, amp: 0.7, speed: 0.5, phase: ph });
         else if (e.o === 'pendulum') critters.push({ kind: 'pendulum', x: i + 0.5, z: j + 0.5, y, axis, half: 0.5, L: 1.2, amp: Math.asin((0.5 - 0.12) / 1.2), speed: 2.0, phase: ph });
         else addWindmill({ blocks, critters }, { x: i + 0.5, z: j + 0.5, y, fx: dv[0], fz: dv[1], speed: 1.3, phase: ph });

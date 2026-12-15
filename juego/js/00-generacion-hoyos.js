@@ -154,7 +154,7 @@ function addCritters(c, world, seed) {
       if (row.some((x) => !x || x.type !== 'grass' || x.h0 !== x.h1 || x.h0 !== row[0].h0)) continue;
       const mid = (seg.offs[0] + seg.offs[seg.offs.length - 1]) / 2;
       // el looping ocupa también media casilla antes y después: esas filas tienen que ser llanas y a la misma altura
-      const vecina = (dr) => { const q = c.cells.get(ckey(seg.start[0] + seg.dir[0] * (r + dr) + seg.perp[0] * Math.round(mid), seg.start[1] + seg.dir[1] * (r + dr) + seg.perp[1] * Math.round(mid))); return q && q.type === 'grass' && q.h0 === q.h1 && q.h0 === row[0].h0; };
+      const vecina = (dr) => seg.offs.every((o) => { const q = c.cells.get(ckey(seg.start[0] + seg.dir[0] * (r + dr) + seg.perp[0] * o, seg.start[1] + seg.dir[1] * (r + dr) + seg.perp[1] * o)); return q && q.type === 'grass' && q.h0 === q.h1 && q.h0 === row[0].h0; });
       const llano = vecina(-1) && vecina(1);
       const x = seg.start[0] + seg.dir[0] * r + seg.perp[0] * mid + 0.5, z = seg.start[1] + seg.dir[1] * r + seg.perp[1] * mid + 0.5;
       cands.push({ seg, r, x, z, y: row[0].h0, w: seg.offs.length, mid, llano });
@@ -167,8 +167,8 @@ function addCritters(c, world, seed) {
     const kind = kinds[Math.floor(rng() * kinds.length)], seg = cd.seg;
     const along = seg.dir[0] !== 0 ? 'x' : 'z', across = along === 'x' ? 'z' : 'x';
     if (kind === 'loop') {
-      if (!cd.llano) continue;
-      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, fx: seg.dir[0], fz: seg.dir[1], r: 0.55 });
+      if (!cd.llano || cd.w > 3) continue;
+      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, fx: seg.dir[0], fz: seg.dir[1], r: 0.85, W: cd.w });
     } else if (kind === 'pendulum') {
       if (cd.w > 3) continue;
       c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, axis: across, half: cd.w / 2, L: 1.2, amp: Math.asin(Math.min(0.95, (cd.w / 2 - 0.12) / 1.2)), speed: 1.6 + rng() * 0.8, phase: rng() * 6.283 });

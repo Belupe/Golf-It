@@ -133,7 +133,7 @@
       if (b.mover) dyn.movers.push({ b, m });
       if (b.door) dyn.doors.push({ b, m });
     }
-    for (const cr of (c.critters || [])) { const o = buildCritter(cr); courseGroup.add(o.grp); dyn.critters.push(o); }
+    for (const cr of (c.critters || [])) { const o = buildCritter(cr, { theme, wallTex }); courseGroup.add(o.grp); dyn.critters.push(o); }
     for (const s of c.spinners) {
       const grp = new THREE.Group();
       const bar = new THREE.Mesh(geo('box', s.half * 2, 0.24, 0.16), stdMat('#ffb300', { roughness: 0.45 })); bar.position.y = 0.13; bar.castShadow = true; grp.add(bar);
@@ -223,7 +223,25 @@
 
 
   // ================================================================ modelos de las criaturas y máquinas
-  function buildCritter(cr) {
+  // Superficie curva del looping en coordenadas locales (x = hacia delante, y = arriba, z = de lado).
+  // modo 'suelo': cilindro de radio r0 entre los lados z0 y z1 · modo 'lado': corona entre los radios r0 y r1 en el lado z0
+  // zc(t): desplazamiento lateral del carril en el ángulo t (la pista entra por un lado y sale por el otro)
+  function loopGeom(modo, cy, r0, r1, z0, z1, t0, t1, n, zc) {
+    const P = [], N = [], U = [], I = [];
+    for (let k = 0; k <= n; k++) {
+      const t = t0 + (t1 - t0) * k / n, sx = Math.sin(t), cyy = -Math.cos(t), d = zc ? zc(t) : 0;
+      if (modo === 'suelo') {
+        for (const z of [z0, z1]) { P.push(sx * r0, cy + cyy * r0, z + d); N.push(-sx, -cyy, 0); U.push(z - z0, t * r0); }
+      } else {
+        for (const r of [r0, r1]) { P.push(sx * r, cy + cyy * r, z0 + d); N.push(0, 0, Math.sign(z0) || 1); U.push(sx * r, cy + cyy * r); }
+      }
+      if (k < n) { const a = k * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+    return track(g);
+  }
+  function buildCritter(cr, look) {
     const grp = new THREE.Group(), o = { cr, grp };
     const add = (parent, ge, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const q = new THREE.Mesh(ge, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) q.scale.set(sx, sy || sx, sz || sx); q.castShadow = true; parent.add(q); return q; };
     grp.position.set(cr.x, cr.y, cr.z);
@@ -256,14 +274,20 @@
       add(head, geo('cyl', 0.18, 0.18, 0.04, 20), metal, cr.axis === 'z' ? 0.15 : 0, 0, cr.axis === 'x' ? 0.15 : 0, rx, 0, rz);
       add(head, geo('cyl', 0.18, 0.18, 0.04, 20), metal, cr.axis === 'z' ? -0.15 : 0, 0, cr.axis === 'x' ? -0.15 : 0, rx, 0, rz);
     } else if (cr.kind === 'loop') {
-      // looping: una banda transparente (para ver la bola dentro) con dos raíles amarillos
-      const alongX = cr.fx !== 0, rr = cr.r + R + 0.01, cy = R + cr.r, W = 0.34;
-      const banda = new THREE.Mesh(track(new THREE.CylinderGeometry(rr, rr, W, 56, 1, true)), track(new THREE.MeshStandardMaterial({ color: new THREE.Color('#4fc3f7'), transparent: true, opacity: 0.45, side: THREE.DoubleSide, roughness: 0.15, metalness: 0.1, depthWrite: false })));
-      banda.position.y = cy; if (alongX) banda.rotation.x = Math.PI / 2; else banda.rotation.z = Math.PI / 2; banda.renderOrder = 3; grp.add(banda);
-      const rail = stdMat('#ffca28', { metalness: 0.5, roughness: 0.3 });
+      // looping: el camino sube, da la vuelta y vuelve a bajar. El suelo es el del hoyo (misma textura y color)
+      // y lleva las paredes del recorrido a los lados y por fuera.
+      const th = look.theme, LL = loopLane(cr), W = LL.lane, rr = cr.r + R, cy = R + cr.r, T = 0.04, H = 0.13, t0 = 0.05, t1 = Math.PI * 2 - 0.05;
+      const zc = (t) => loopLaneC(cr, t / (2 * Math.PI));
+      const suelo = track(new THREE.MeshStandardMaterial({ map: makeTex('grass'), color: new THREE.Color(th.floor), roughness: 0.95, side: THREE.DoubleSide }));
+      const pared = track(new THREE.MeshStandardMaterial({ map: makeTex(look.wallTex === 'neon' ? 'fine' : look.wallTex), color: new THREE.Color(th.wall), roughness: 0.8, side: THREE.DoubleSide }));
+      const borde = track(new THREE.MeshStandardMaterial({ color: new THREE.Color(th.wall).lerp(new THREE.Color('#ffffff'), 0.25), roughness: 0.7, side: THREE.DoubleSide }));
+      const loc = new THREE.Group(); loc.rotation.y = -Math.atan2(cr.fz, cr.fx); grp.add(loc);
+      const m = (g, mat) => { const q = new THREE.Mesh(g, mat); q.castShadow = true; q.receiveShadow = true; loc.add(q); return q; };
+      m(loopGeom('suelo', cy, rr, 0, -W / 2, W / 2, t0, t1, 96, zc), suelo);                       // pista (por dentro)
+      m(loopGeom('suelo', cy, rr + T, 0, -W / 2 - 0.07, W / 2 + 0.07, t0, t1, 96, zc), pared);      // por fuera
       for (const s of [-1, 1]) {
-        const t = add(grp, geo('torus', rr, 0.028, 56), rail, alongX ? 0 : s * W / 2, cy, alongX ? s * W / 2 : 0);
-        if (!alongX) t.rotation.y = Math.PI / 2;
+        m(loopGeom('lado', cy, rr - H, rr + T, s * (W / 2 + 0.07), 0, t0, t1, 96, zc), pared);     // paredes de los lados
+        m(loopGeom('suelo', cy, rr - H, 0, s * (W / 2), s * (W / 2 + 0.07), t0, t1, 96, zc), borde); // canto de arriba de la pared
       }
     } else if (cr.kind === 'windmill') {
       // torre con túnel, tejado cónico y aspas delante (giran alrededor del eje del camino)

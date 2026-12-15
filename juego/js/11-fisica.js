@@ -118,27 +118,38 @@
     }
   }
   // ---------------------------------------------------------------- looping
-  // Un aro vertical por el que la bola da la vuelta completa. Al pasar por su centro hacia delante, la bola
-  // "se engancha" y recorre el círculo: sube perdiendo velocidad por la gravedad y vuelve a bajar.
+  // El propio camino sube, da una vuelta completa en vertical y sigue. Ocupa todo el ancho del camino, así que
+  // cualquier bola que pase por ahí (en un sentido o en el otro) entra en la vuelta: sube perdiendo velocidad
+  // por la gravedad y vuelve a bajar, sin cambiar de carril.
   // - Si llega arriba sin velocidad suficiente (la pista deja de sujetarla), se suelta y cae.
   // - Si se para antes de la mitad, vuelve hacia atrás por donde entró.
   const LOOP_G = 9.8 * 0.72;          // la misma gravedad que en las rampas
+  // la pista del looping es un carril más estrecho que el camino y se desplaza de lado mientras da la vuelta
+  // (entra por un lado y sale por el otro, como los de verdad). loopLane() da su ancho y cuánto se desplaza.
+  function loopLane(cr) { const W = cr.W || 1, lane = Math.min(1, 0.45 + 0.25 * W); return { lane, shift: Math.max(0.3, W - lane - 0.1) }; }
+  // centro del carril (de lado) en el punto u de la vuelta (0 = entrada, 1 = salida, en sentido de avance)
+  function loopLaneC(cr, u) { const L = loopLane(cr); return -L.shift / 2 + L.shift * u; }
   function loopStep(s, dt) {
-    const L = s.loop, cr = L.cr;
+    const L = s.loop, cr = L.cr, fx = cr.fx * L.dir, fz = cr.fz * L.dir;
     L.v -= (LOOP_G * Math.sin(L.th) + 0.5 * Math.sign(L.v)) * dt;     // gravedad a lo largo de la pista + rozamiento
     L.th += L.v / cr.r * dt;
-    const th = L.th, fx = cr.fx, fz = cr.fz;
+    // la bola se va metiendo en el carril al empezar a subir y sigue el desplazamiento lateral de la pista
+    const th = L.th, u = L.dir > 0 ? th / (2 * Math.PI) : 1 - th / (2 * Math.PI), k = Math.min(1, th / 0.8), kk = k * k * (3 - 2 * k);
+    const lat = L.lat * (1 - kk) + loopLaneC(cr, Math.min(1, Math.max(0, u))) * kk;
+    const ox = -cr.fz * lat, oz = cr.fx * lat;                     // ox/oz: dónde va la bola de lado
     s.movingTime += dt;
     if (th >= 2 * Math.PI || th <= 0) {
       // sale por abajo: hacia delante si ha dado la vuelta, hacia atrás si no
       const fwd = th >= 2 * Math.PI, sp = Math.abs(L.v);
+      if (fwd) L.lat = loopLaneC(cr, L.dir > 0 ? 1 : 0);
+      const ex = -cr.fz * L.lat, ez = cr.fx * L.lat;
       s.loop = null; s.air = false; s.vy = 0; s.y = cr.y + R;
-      s.x = cr.x + fx * (fwd ? 0.03 : -0.03); s.z = cr.z + fz * (fwd ? 0.03 : -0.03);
+      s.x = cr.x + ex + fx * (fwd ? 0.03 : -0.03); s.z = cr.z + ez + fz * (fwd ? 0.03 : -0.03);
       s.vx = fx * sp * (fwd ? 1 : -1); s.vz = fz * sp * (fwd ? 1 : -1);
       return null;
     }
     const vh = L.v * Math.cos(th), vy = L.v * Math.sin(th);
-    s.x = cr.x + fx * cr.r * Math.sin(th); s.z = cr.z + fz * cr.r * Math.sin(th); s.y = cr.y + R + cr.r * (1 - Math.cos(th));
+    s.x = cr.x + ox + fx * cr.r * Math.sin(th); s.z = cr.z + oz + fz * cr.r * Math.sin(th); s.y = cr.y + R + cr.r * (1 - Math.cos(th));
     s.vx = fx * vh; s.vz = fz * vh; s.vy = vy;
     // ¿la pista todavía empuja la bola? (en la parte de arriba hace falta ir rápido)
     if (L.v * L.v / cr.r + LOOP_G * Math.cos(th) < 0) { s.loop = null; s.air = true; }
@@ -150,8 +161,10 @@
       if (cr.kind !== 'loop') continue;
       const a0 = (ox - cr.x) * cr.fx + (oz - cr.z) * cr.fz, a1 = (s.x - cr.x) * cr.fx + (s.z - cr.z) * cr.fz;
       const lat = (s.x - cr.x) * -cr.fz + (s.z - cr.z) * cr.fx, vf = s.vx * cr.fx + s.vz * cr.fz;
-      if (a0 < 0 && a1 >= 0 && Math.abs(lat) < 0.3 && vf > 0.3 && Math.abs(s.y - (cr.y + R)) < 0.06) {
-        s.loop = { cr, th: 0.0001, v: Math.hypot(s.vx, s.vz) }; s.x = cr.x; s.z = cr.z; s.air = true; s.jumpCell = null;
+      const dir = a0 < 0 && a1 >= 0 && vf > 0.3 ? 1 : (a0 > 0 && a1 <= 0 && vf < -0.3 ? -1 : 0);
+      const half = (cr.W || 1) / 2 - R * 0.5;
+      if (dir && Math.abs(lat) < half && Math.abs(s.y - (cr.y + R)) < 0.06) {
+        s.loop = { cr, dir, lat, th: 0.0001, v: Math.abs(vf) }; s.x = cr.x - cr.fz * lat; s.z = cr.z + cr.fx * lat; s.air = true; s.jumpCell = null;
         return true;
       }
     }
