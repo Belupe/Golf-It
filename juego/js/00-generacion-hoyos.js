@@ -129,15 +129,73 @@ function generateHole(n) {
   const mn = HOLE_MIN.length >= n ? HOLE_MIN.charCodeAt(n - 1) - 256 : 0;
   if (mn > 0) { c.minStrokes = mn; c.par = mn + 2; }
   c.campo = campoOf(n); c.campoName = campoName(c.campo); c.inCampo = ((n - 1) % G.PER_CAMPO) + 1;
+  return addCritters(c, world, n * 131 + 5);
+}
+// ---------------------------------------------------------------- criaturas y máquinas (caracol, molino, péndulo)
+// Se añaden DESPUÉS de generar el hoyo y con su propio generador aleatorio, así que el recorrido, las casillas,
+// el par y el resto de obstáculos de cada hoyo siguen exactamente igual que antes.
+// Mundo 2+: caracol · mundo 4+: molino · mundo 6+: péndulo.
+function addCritters(c, world, seed) {
+  c.critters = [];
+  if (world < 2 || !c.segs) return c;
+  const rng = mulberry32(hashSeed(seed));
+  const kinds = ['snail']; if (world >= 4) kinds.push('windmill'); if (world >= 6) kinds.push('pendulum');
+  let want = rng() < 0.5 ? 1 : 0; if (want && world >= 8 && rng() < 0.3) want = 2;
+  if (!want) return c;
+  const busy = [c.start, c.hole].concat(c.bumpers, c.spinners, c.blocks.map((b) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 })),
+    (c.teles || []).reduce((a, t) => a.concat([t.in, t.out]), []), (c.plats || []).map((p) => ({ x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2 })));
+  const cands = [];
+  for (const seg of c.segs) {
+    if (seg.bridge || seg.len < 5) continue;
+    for (let r = 2; r <= seg.len - 3; r++) {
+      if (seg.lc && r >= seg.lc.k - 1 && r <= seg.lc.k + (seg.lc.S || 1) + 1) continue;
+      const row = seg.offs.map((o) => c.cells.get(ckey(seg.start[0] + seg.dir[0] * r + seg.perp[0] * o, seg.start[1] + seg.dir[1] * r + seg.perp[1] * o)));
+      if (row.some((x) => !x || x.type !== 'grass' || x.h0 !== x.h1 || x.h0 !== row[0].h0)) continue;
+      const mid = (seg.offs[0] + seg.offs[seg.offs.length - 1]) / 2;
+      const x = seg.start[0] + seg.dir[0] * r + seg.perp[0] * mid + 0.5, z = seg.start[1] + seg.dir[1] * r + seg.perp[1] * mid + 0.5;
+      cands.push({ seg, r, x, z, y: row[0].h0, w: seg.offs.length, mid });
+    }
+  }
+  for (let k = cands.length - 1; k > 0; k--) { const q = Math.floor(rng() * (k + 1)); const t = cands[k]; cands[k] = cands[q]; cands[q] = t; }
+  for (const cd of cands) {
+    if (c.critters.length >= want) break;
+    if (busy.some((b) => b && Math.hypot(b.x - cd.x, b.z - cd.z) < 2.2)) continue;
+    const kind = kinds[Math.floor(rng() * kinds.length)], seg = cd.seg;
+    const along = seg.dir[0] !== 0 ? 'x' : 'z', across = along === 'x' ? 'z' : 'x';
+    if (kind === 'snail') {
+      if (cd.w < 2) continue;
+      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, axis: across, amp: cd.w / 2 - 0.32, speed: 0.35 + rng() * 0.25, phase: rng() * 6.283 });
+    } else if (kind === 'pendulum') {
+      if (cd.w > 3) continue;
+      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, axis: across, half: cd.w / 2, L: 1.2, amp: Math.asin(Math.min(0.95, (cd.w / 2 - 0.12) / 1.2)), speed: 1.6 + rng() * 0.8, phase: rng() * 6.283 });
+    } else {
+      // el molino ocupa una casilla (la del centro de la fila) y se pasa por el túnel de abajo
+      const o0 = Math.round(cd.mid), cx = seg.start[0] + seg.dir[0] * cd.r + seg.perp[0] * o0 + 0.5, cz = seg.start[1] + seg.dir[1] * cd.r + seg.perp[1] * o0 + 0.5;
+      addWindmill(c, { x: cx, z: cz, y: cd.y, fx: seg.dir[0], fz: seg.dir[1], speed: 1.1 + rng() * 0.6, phase: rng() * 6.283 });
+    }
+    busy.push(cd);
+  }
   return c;
 }
+// molino: dos pilares sólidos (bloques normales) con un túnel en medio y unas aspas delante que a ratos tapan el túnel
+function addWindmill(c, m) {
+  const TW = 0.24, HALF = 0.45, H = 0.8;      // medio ancho del túnel, medio lado de la torre, altura de los pilares
+  const alongX = m.fx !== 0;
+  for (const s of [-1, 1]) {
+    const a0 = s < 0 ? -HALF : TW, a1 = s < 0 ? -TW : HALF;     // de un lado del túnel al borde de la torre
+    if (alongX) c.blocks.push({ x0: m.x - HALF, x1: m.x + HALF, z0: m.z + a0, z1: m.z + a1, y0: m.y - 0.05, y1: m.y + H, kind: 'mill' });
+    else c.blocks.push({ x0: m.x + a0, x1: m.x + a1, z0: m.z - HALF, z1: m.z + HALF, y0: m.y - 0.05, y1: m.y + H, kind: 'mill' });
+  }
+  c.critters.push(Object.assign({ kind: 'windmill', tw: TW, half: HALF, hub: 0.95, blade: 0.9 }, m));
+}
+
 function generateDaily(dayIdx) {
   const r = mulberry32(hashSeed(777000 + dayIdx));
   const world = 6 + Math.floor(r() * 15);          // 6..20
   const themeIndex = Math.floor(r() * THEMES.length);
   const d = 0.35 + r() * 0.5;
   const c = generateCourse({ seed: hashSeed(900000 + dayIdx), n: 0, daily: dayIdx, world, d, features: worldFeatures(world), theme: THEMES[themeIndex], themeIndex });
-  c.campoName = 'Reto diario'; return c;
+  c.campoName = 'Reto diario'; return addCritters(c, world, 555000 + dayIdx);
 }
 
 // --------------------------- núcleo ---------------------------
@@ -666,5 +724,5 @@ function dayIndex(date) {
   return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
 }
 
-if (typeof module !== 'undefined') module.exports = { G, THEMES, generateHole, generateDaily, generateCourse, heightAtPoint, gradAt, ckey, dayIndex, mulberry32, buildWalls, campoOf, campoName, worldOfCampo, hashSeed };
+if (typeof module !== 'undefined') module.exports = { addCritters, addWindmill, G, THEMES, generateHole, generateDaily, generateCourse, heightAtPoint, gradAt, ckey, dayIndex, mulberry32, buildWalls, campoOf, campoName, worldOfCampo, hashSeed };
 

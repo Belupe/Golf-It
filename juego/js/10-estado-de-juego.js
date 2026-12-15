@@ -23,7 +23,7 @@
     if (courseGroup) { scene.remove(courseGroup); courseGroup = null; }
     for (const o of disposables) { try { o.dispose(); } catch (e) { } }
     disposables.length = 0; waterMats.length = 0;
-    dyn = { movers: [], doors: [], spinners: [], flags: [], plats: [] };
+    dyn = { movers: [], doors: [], spinners: [], flags: [], plats: [], critters: [] };
     for (const g of ghosts.values()) if (g.model) { disposeBallModel(g.model); g.model = null; }
   }
 
@@ -120,6 +120,7 @@
     const crateMat = track(new THREE.MeshStandardMaterial({ map: makeTex('crate'), roughness: 0.85 }));
     const blockMat = track(new THREE.MeshStandardMaterial({ map: makeTex(wallTex), color: new THREE.Color(theme.wall), roughness: 0.75 }));
     for (const b of c.blocks) {
+      if (b.kind === 'mill') continue;            // los pilares del molino los dibuja el propio molino
       const w = b.x1 - b.x0, d = b.z1 - b.z0, h = b.y1 - b.y0;
       let mat;
       if (b.kind === 'crate') mat = crateMat;
@@ -132,6 +133,7 @@
       if (b.mover) dyn.movers.push({ b, m });
       if (b.door) dyn.doors.push({ b, m });
     }
+    for (const cr of (c.critters || [])) { const o = buildCritter(cr); courseGroup.add(o.grp); dyn.critters.push(o); }
     for (const s of c.spinners) {
       const grp = new THREE.Group();
       const bar = new THREE.Mesh(geo('box', s.half * 2, 0.24, 0.16), stdMat('#ffb300', { roughness: 0.45 })); bar.position.y = 0.13; bar.castShadow = true; grp.add(bar);
@@ -219,3 +221,71 @@
     aim.dirty = true;
   }
 
+
+  // ================================================================ modelos de las criaturas y máquinas
+  function buildCritter(cr) {
+    const grp = new THREE.Group(), o = { cr, grp };
+    const add = (parent, ge, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const q = new THREE.Mesh(ge, m); q.position.set(x || 0, y || 0, z || 0); q.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) q.scale.set(sx, sy || sx, sz || sx); q.castShadow = true; parent.add(q); return q; };
+    grp.position.set(cr.x, cr.y, cr.z);
+    if (cr.kind === 'snail') {
+      // cuerpo alargado en su eje de marcha (x local) y concha en espiral encima
+      const body = new THREE.Group(); grp.add(body); o.body = body;
+      if (cr.axis === 'z') body.rotation.y = -Math.PI / 2;
+      const piel = stdMat('#c5e1a5', { roughness: 0.55 }), concha = stdMat('#a1663a', { roughness: 0.6 }), raya = stdMat('#6d3f1f', { roughness: 0.7 });
+      add(body, geo('sphere', 0.15), piel, 0, 0.07, 0, 0, 0, 0, 2.2, 0.55, 0.8);
+      add(body, geo('sphere', 0.21), concha, -0.03, 0.27, 0, 0, 0, 0, 0.75, 1, 0.95);
+      add(body, geo('torus', 0.12, 0.035), raya, -0.03, 0.29, 0.13); add(body, geo('torus', 0.06, 0.03), raya, -0.03, 0.31, 0.17);
+      add(body, geo('torus', 0.12, 0.035), raya, -0.03, 0.29, -0.13); add(body, geo('torus', 0.06, 0.03), raya, -0.03, 0.31, -0.17);
+      for (const s of [-1, 1]) {
+        add(body, geo('cyl', 0.012, 0.016, 0.16), piel, 0.27, 0.2, s * 0.05, s * 0.25, 0, -0.3);
+        add(body, geo('sphere', 0.035), stdMat('#ffffff', { roughness: 0.3 }), 0.31, 0.28, s * 0.07);
+        add(body, geo('sphere', 0.018), stdMat('#111111'), 0.335, 0.285, s * 0.075);
+      }
+    } else if (cr.kind === 'pendulum') {
+      // arco de madera a los lados del camino y el mazo colgando del centro
+      const madera = stdMat('#8d6e63', { map: makeTex('wood'), roughness: 0.7 }), metal = stdMat('#90a4ae', { metalness: 0.7, roughness: 0.35 });
+      const py = cr.L + 0.18, side = (v) => cr.axis === 'x' ? [v, 0] : [0, v];
+      for (const s of [-1, 1]) { const [px, pz] = side(s * (cr.half + 0.03)); add(grp, geo('box', 0.09, py + 0.12, 0.09), madera, px, (py + 0.12) / 2, pz); }
+      add(grp, geo('box', cr.axis === 'x' ? cr.half * 2 + 0.2 : 0.11, 0.11, cr.axis === 'z' ? cr.half * 2 + 0.2 : 0.11), madera, 0, py + 0.06, 0);
+      const arm = new THREE.Group(); arm.position.y = py; grp.add(arm); o.arm = arm;
+      add(arm, geo('cyl', 0.025, 0.025, cr.L), metal, 0, -cr.L / 2, 0);
+      // cabeza del mazo: un tambor rojo con caras metálicas, tumbado a lo largo del camino
+      const head = new THREE.Group(); head.position.y = -cr.L; arm.add(head);
+      const rx = cr.axis === 'x' ? Math.PI / 2 : 0, rz = cr.axis === 'z' ? Math.PI / 2 : 0;
+      add(head, geo('cyl', 0.17, 0.17, 0.3, 20), stdMat('#e53935', { roughness: 0.45 }), 0, 0, 0, rx, 0, rz);
+      add(head, geo('cyl', 0.18, 0.18, 0.04, 20), metal, cr.axis === 'z' ? 0.15 : 0, 0, cr.axis === 'x' ? 0.15 : 0, rx, 0, rz);
+      add(head, geo('cyl', 0.18, 0.18, 0.04, 20), metal, cr.axis === 'z' ? -0.15 : 0, 0, cr.axis === 'x' ? -0.15 : 0, rx, 0, rz);
+    } else if (cr.kind === 'windmill') {
+      // torre con túnel, tejado cónico y aspas delante (giran alrededor del eje del camino)
+      const pared = stdMat('#fff3e0', { roughness: 0.85 }), tejado = stdMat('#c62828', { roughness: 0.6 }), madera = stdMat('#795548', { roughness: 0.7 });
+      const alongX = cr.fx !== 0, H = 0.8, side = (cr.half - cr.tw);
+      for (const s of [-1, 1]) {
+        const c0 = s * (cr.tw + side / 2);
+        add(grp, geo('box', alongX ? cr.half * 2 : side, H, alongX ? side : cr.half * 2), pared, alongX ? 0 : c0, H / 2, alongX ? c0 : 0);
+      }
+      add(grp, geo('box', alongX ? cr.half * 2 : cr.tw * 2, H - 0.38, alongX ? cr.tw * 2 : cr.half * 2), pared, 0, 0.38 + (H - 0.38) / 2, 0);
+      add(grp, geo('cyl', 0.02, 0.72, 0.55, 4), tejado, 0, H + 0.27, 0, 0, Math.PI / 4, 0);
+      add(grp, geo('box', alongX ? 0.02 : 0.24, 0.24, alongX ? 0.24 : 0.02), stdMat('#5d4037'), -cr.fx * (cr.half + 0.01), 0.62, -cr.fz * (cr.half + 0.01));
+      const rot = new THREE.Group(); rot.position.set(-cr.fx * (cr.half + 0.07), cr.hub, -cr.fz * (cr.half + 0.07)); grp.add(rot); o.rot = rot;
+      if (alongX) rot.rotation.y = Math.PI / 2;   // así las aspas giran en el plano que corta el camino
+      add(rot, geo('cyl', 0.07, 0.07, 0.08, 12), madera, 0, 0, 0, Math.PI / 2);
+      for (let k = 0; k < 4; k++) {
+        const b = new THREE.Group(); b.rotation.z = k * Math.PI / 2; rot.add(b);
+        add(b, geo('box', 0.05, cr.blade, 0.03), madera, 0, -cr.blade / 2, 0);
+        add(b, geo('box', 0.2, cr.blade * 0.72, 0.015), stdMat('#fafafa', { roughness: 0.9 }), 0.11, -cr.blade * 0.58, 0);
+      }
+    }
+    return o;
+  }
+  function updateCritters(t) {
+    for (const o of dyn.critters) {
+      const cr = o.cr;
+      if (cr.kind === 'snail') {
+        const p = snailPos(cr, t); o.grp.position.x = p.x; o.grp.position.z = p.z;
+        const v = cr.axis === 'x' ? p.vx : p.vz; if (Math.abs(v) > 0.01) o.body.scale.x = v > 0 ? 1 : -1;     // mira hacia donde va
+        o.body.position.y = Math.abs(Math.sin(t * 6)) * 0.008;
+      } else if (cr.kind === 'pendulum') {
+        const th = pendAngle(cr, t); if (cr.axis === 'x') o.arm.rotation.z = th; else o.arm.rotation.x = -th;
+      } else if (cr.kind === 'windmill') o.rot.rotation.z = millAngle(cr, t);
+    }
+  }

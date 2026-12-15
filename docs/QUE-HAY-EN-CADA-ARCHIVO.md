@@ -39,8 +39,9 @@ Los archivos de `herramientas/trozos/` solo ponen las etiquetas `<style>` y `<sc
 | `06-sonido.js` | Sonidos y música, generados con código. | cambiar sonidos |
 | `07-graficos.js` | Render, texturas del suelo, agua y piezas 3D. | el aspecto del campo |
 | `08-bola-y-cosmeticos.js` | La bola y cómo se dibujan los gorros, caras, estelas y pinturas. | el aspecto de la bola o los objetos |
+| `08b-accesorios.js` | Accesorios (gafas, bigote, bufanda…): lista con precios y sus modelos 3D. Solo estética. | añadir accesorios |
 | `09-decoracion.js` | Árboles, rocas y adornos alrededor de cada hoyo. | la decoración |
-| `10-estado-de-juego.js` | Construye el hoyo en 3D y guarda el estado de la partida. | — |
+| `10-estado-de-juego.js` | Construye el hoyo en 3D y guarda el estado de la partida. Al final, los modelos del caracol, el péndulo y el molino (`buildCritter`). | el aspecto de las criaturas |
 | `11-fisica.js` | Física de la bola: rebotes, rampas, hielo, agua, viento… | cómo se mueve la bola |
 | `12-golpes-y-eventos.js` | Golpear, meter la bola, estrellas y monedas al acabar el hoyo. | premios o cuándo acaba un hoyo |
 | `13-camara-y-bucle.js` | Cámara y bucle principal (lo que pasa en cada fotograma). | la cámara |
@@ -52,6 +53,7 @@ Los archivos de `herramientas/trozos/` solo ponen las etiquetas `<style>` y `<sc
 | `19-ajustes-y-ayuda.js` | Ajustes y ayuda. | — |
 | `20-partidas-y-robots.js` | Partidas locales contra robots o amigos en el mismo dispositivo, y robots que se ven jugar. | los robots |
 | `21-multijugador.js` | Salas en línea, ver jugar a los demás y reacciones. | el multijugador |
+| `21b-marcador.js` | Marcador que sale con Tab (o el botón 📋) en partidas con más jugadores. | el marcador |
 | `22-editor.js` | Editor de hoyos (2D y 3D), probar, guardar, exportar e importar. | el editor |
 | `23-comunidad.js` | Hoyos publicados por otros jugadores y botones del menú. | — |
 | `24-misiones.js` | Misiones diarias, semanales, de temporada y logros, con sus premios. | misiones y premios |

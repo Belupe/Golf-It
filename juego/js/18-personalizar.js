@@ -5,17 +5,17 @@
     $$('#shop .tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === shopTab));
     const box = $('#shopItems'); box.innerHTML = ''; box.style.display = 'grid';
     const cat = shopTab === 'color' ? 'paint' : shopTab;
-    const list = { hat: HATS, face: FACES, trail: TRAILS, paint: PAINTS }[cat];
+    const list = { hat: HATS, face: FACES, trail: TRAILS, paint: PAINTS, acc: ACCS }[cat];
     const owned = save.owned[cat], eqId = save.eq[cat];
     const cur = list.find(x => x.id === eqId); $('#shopTitle').textContent = cur ? cur.name : '';
     for (const it of list) {
       const b = document.createElement('button'), has = owned.includes(it.id);
       b.className = 'it' + (it.id === eqId ? ' sel' : '') + (shopTry && shopTry.cat === cat && shopTry.id === it.id ? ' try' : '');
       let icon;
-      if (cat === 'trail' || cat === 'face' || (cat === 'hat' && it.id === 'none')) icon = cat === 'hat' ? `<span>${it.ic}</span>` : `<img src="${cat === 'face' ? faceIcon(it) : trailIcon(it)}" style="width:78%;height:78%;object-fit:contain;pointer-events:none">`;
+      if (cat === 'trail' || cat === 'face' || ((cat === 'hat' || cat === 'acc') && it.id === 'none')) icon = cat === 'hat' || cat === 'acc' ? `<span>${it.ic}</span>` : `<img src="${cat === 'face' ? faceIcon(it) : trailIcon(it)}" style="width:78%;height:78%;object-fit:contain;pointer-events:none">`;
       else {
-        const th = thumbFor(cat === 'hat' ? { only: 'hat', id: it.id } : { only: 'paint', id: it.id, color: it.custom ? save.colors.ball : null });
-        const ph = cat === 'hat' ? `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='62' font-size='52' text-anchor='middle'>${it.ic}</text></svg>`)}` : (cat === 'face' ? faceIcon(it) : paintIcon(it));
+        const th = thumbFor(cat === 'hat' || cat === 'acc' ? { only: cat, id: it.id } : { only: 'paint', id: it.id, color: it.custom ? save.colors.ball : null });
+        const ph = cat === 'hat' || cat === 'acc' ? `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='62' font-size='52' text-anchor='middle'>${it.ic}</text></svg>`)}` : (cat === 'face' ? faceIcon(it) : paintIcon(it));
         icon = `<img class="ph" src="${ph}" style="width:78%;height:78%;object-fit:contain;pointer-events:none"><canvas data-thumb="${esc(th.k)}" width="144" height="144" style="display:none;height:92%;width:auto;aspect-ratio:1/1;max-width:100%;pointer-events:none"></canvas>`;
         if (th.url) setTimeout(() => { const cv = b.querySelector('canvas[data-thumb]'); if (cv) showThumb(cv, th.url); }, 0);
       }

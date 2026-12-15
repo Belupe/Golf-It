@@ -66,3 +66,18 @@ HOYO2000.estado()             // qué está pasando ahora
 ```
 
 Para empezar de cero, borra los datos del sitio: F12 → Aplicación → Almacenamiento → Borrar datos del sitio.
+
+## Añadir un accesorio
+
+1. En `juego/js/08b-accesorios.js`, añade una entrada a `ACCS` (`id` nuevo que no se cambie nunca, `name`, `price`, `ic`).
+2. En `buildAcc()`, añade un `case` con su modelo 3D. La bola mide 1 de radio, `+z` es la parte de delante y los ojos están en `y = 0,25`. Copia uno parecido (las gafas usan la función `gafas()`).
+3. Pruébalo en la tienda, pestaña 🕶️.
+
+## Añadir una criatura o máquina al recorrido
+
+Las de ahora son el caracol, el péndulo y el molino:
+
+1. **Dónde salen:** `addCritters()` en `00-generacion-hoyos.js`. Usa su propio generador aleatorio, así que añadir una no cambia el recorrido, el par ni los demás obstáculos de los hoyos.
+2. **Cómo choca la bola:** `collideCritters()` en `11-fisica.js`. `collideMovingCircle()` sirve para casi todo lo que se mueve.
+3. **Cómo se ve y se mueve:** `buildCritter()` y `updateCritters()` al final de `10-estado-de-juego.js`.
+4. **Editor:** añádela a `TOOLS`, a la lista de objetos que se pueden poner, a `edToCourse()` y **al final** de `ED_OBJS` en `22-editor.js` (si va en medio, los hoyos ya guardados cambian de objeto).

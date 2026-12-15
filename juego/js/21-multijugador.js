@@ -123,7 +123,7 @@
       let g = ghosts.get(p.id);
       if (!g) { g = { x: course.start.x, y: course.start.y + R, z: course.start.z, tx: course.start.x, ty: course.start.y + R, tz: course.start.z, done: !!p.done }; ghosts.set(p.id, g); }
       if (!g.model) {
-        const cos = p.cos || {}; g.model = makeBallModel({ hat: cos.hat, face: cos.face, color: cos.color, paint: cos.paint }, R);
+        const cos = p.cos || {}; g.model = makeBallModel({ hat: cos.hat, acc: cos.acc, face: cos.face, color: cos.color, paint: cos.paint }, R);
         g.model.ball.material.transparent = true; g.model.ball.material.opacity = 0.75;
         const tag = nameTag(p.name, '#ffe082'); tag.position.y = 2.6; g.model.root.add(tag);
         scene.add(g.model.root);

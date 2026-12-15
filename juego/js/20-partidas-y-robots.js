@@ -90,7 +90,7 @@
   function botCos(name) {
     const r = mulberry32(hashSeed('bot' + name)), cheap = (L) => L.filter(x => !x.ex && !x.lux && (x.price || 0) <= 5000);
     const h = cheap(HATS), f = cheap(FACES), pt = cheap(PAINTS).filter(x => !x.custom), t = cheap(TRAILS).filter(x => !x.custom);
-    return { hat: h[Math.floor(r() * h.length)].id, face: f[Math.floor(r() * f.length)].id, paint: pt[Math.floor(r() * pt.length)].id, trail: t[Math.floor(r() * t.length)].id, color: '#ffffff' };
+    return { hat: h[Math.floor(r() * h.length)].id, face: f[Math.floor(r() * f.length)].id, paint: pt[Math.floor(r() * pt.length)].id, trail: t[Math.floor(r() * t.length)].id, color: '#ffffff', acc: r() < 0.5 ? 'none' : ACCS[1 + Math.floor(r() * (ACCS.length - 1))].id };
   }
   const botDrv = { on: false, p: null, phase: 'idle', t: 0, from: 0, to: 0, pw: 0, fast: 1, showAim: false, think: 0.5, wasMoving: false, sayT: 0, wasBot: false };
   function botSay(txt) { const el = document.getElementById('botSay'); if (!el) return; el.textContent = txt; el.classList.add('show'); botDrv.sayT = 2.2; }

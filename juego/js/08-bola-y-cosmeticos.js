@@ -331,6 +331,7 @@
     ball.castShadow = true; root.add(ball);
     const deco = new THREE.Group(); root.add(deco);
     const hat = buildHat(cos.hat || 'none'); deco.add(hat);
+    const acc = buildAcc(cos.acc || 'none'); deco.add(acc);
     const ft = faceTexture(cos.face);
     if (ft) {
       // la cara es una capa transparente que envuelve toda la bola: solo lleva los rasgos y la "piel" es la bola
@@ -338,7 +339,7 @@
       fm.renderOrder = 2; fm.userData.faceShell = true; deco.add(fm);
     }
     root.scale.setScalar(r);
-    return { root, ball, deco, hat };
+    return { root, ball, deco, hat, acc };
   }
   // miniaturas 3D de la tienda: la bola tal como quedaría con ese objeto puesto
   let thumbR = null, thumbScene = null, thumbCam = null, thumbBusy = false;
@@ -360,7 +361,8 @@
     }
     // gorros: solo el modelo 3D del gorro · pinturas: solo la bola pintada
     let m;
-    if (cos.only === 'hat') { const g = buildHat(cos.id); g.rotation.set(0.12, -0.5, 0); const root = new THREE.Group(); root.add(g); m = { root, ball: null, hat: g }; }
+    if (cos.only === 'acc') { const g = buildAcc(cos.id), b = new THREE.Mesh(BALL_GEO, stdMat('#f5f5f5', { roughness: 0.5 })); const root = new THREE.Group(); root.add(b); root.add(g); root.rotation.set(0.1, 0.45, 0); m = { root, ball: null, hat: g }; }
+    else if (cos.only === 'hat') { const g = buildHat(cos.id); g.rotation.set(0.12, -0.5, 0); const root = new THREE.Group(); root.add(g); m = { root, ball: null, hat: g }; }
     else { m = makeBallModel({ paint: cos.id, color: cos.color, hat: 'none', face: 'none' }, 1); m.ball.rotation.x = 0.25; }
     thumbScene.add(m.root);
     m.root.updateMatrixWorld(true);
@@ -390,7 +392,7 @@
     requestAnimationFrame(step);
   }
   var shopTry = null;   // objeto que se está probando en la tienda {cat, id}
-  const myCos = () => ({ hat: save.eq.hat, face: save.eq.face, trail: save.eq.trail, paint: save.eq.paint, color: save.colors.ball, ta: save.colors.trailA, tb: save.colors.trailB });
+  const myCos = () => ({ hat: save.eq.hat, acc: save.eq.acc, face: save.eq.face, trail: save.eq.trail, paint: save.eq.paint, color: save.colors.ball, ta: save.colors.trailA, tb: save.colors.trailB });
 
   let showModel = null, showBand = null;
   function trailOf(id) { return TRAILS.find(x => x.id === id) || TRAILS[1]; }

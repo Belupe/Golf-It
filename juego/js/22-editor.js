@@ -9,7 +9,7 @@
     { h: 'Salida y hoyo' }, { id: 'start', name: 'Salida', col: '#ffffff', ic: '🟢' }, { id: 'hole', name: 'Hoyo', col: '#ffffff', ic: '⛳' },
     { h: 'Altura' }, { id: 'up', name: 'Subir altura', col: '#7e57c2', ic: '⬆️' }, { id: 'down', name: 'Bajar altura', col: '#5e35b1', ic: '⬇️' }, { id: 'ramp', name: 'Rampa (1 casilla)', col: '#8d6e63', ic: '📐' }, { id: 'ramp2', name: 'Rampa suave (2 casillas)', col: '#a1887f', ic: '📐' }, { id: 'ramp4', name: 'Rampa larga (4 casillas)', col: '#bcaaa4', ic: '📐' },
     { h: 'Paredes' }, { id: 'nowall', name: 'Quitar/poner paredes (toda la casilla)', col: '#90a4ae', ic: '🚧' }, { id: 'nowall1', name: 'Quitar/poner pared de un lado', col: '#b0bec5', ic: '▕' },
-    { h: 'Obstáculos' }, { id: 'crate', name: 'Caja', col: '#b07a3e', ic: '📦' }, { id: 'bumper', name: 'Tope', col: '#e53935', ic: '🔴' }, { id: 'spin', name: 'Aspa', col: '#ffb300', ic: '✳️' }, { id: 'spin4', name: 'Aspa de 4 brazos', col: '#ff8f00', ic: '✴️' }, { id: 'door', name: 'Puerta que sube y baja', col: '#6d4c41', ic: '🚪' }, { id: 'mover', name: 'Bloque que se mueve', col: '#78909c', ic: '↔️' },
+    { h: 'Obstáculos' }, { id: 'crate', name: 'Caja', col: '#b07a3e', ic: '📦' }, { id: 'bumper', name: 'Tope', col: '#e53935', ic: '🔴' }, { id: 'spin', name: 'Aspa', col: '#ffb300', ic: '✳️' }, { id: 'spin4', name: 'Aspa de 4 brazos', col: '#ff8f00', ic: '✴️' }, { id: 'door', name: 'Puerta que sube y baja', col: '#6d4c41', ic: '🚪' }, { id: 'mover', name: 'Bloque que se mueve', col: '#78909c', ic: '↔️' }, { id: 'snail', name: 'Caracol (va y viene hacia donde apunta)', col: '#a1663a', ic: '🐌' }, { id: 'pendulum', name: 'Péndulo (se balancea hacia donde apunta)', col: '#e53935', ic: '🔨' }, { id: 'windmill', name: 'Molino (el túnel va hacia donde apunta)', col: '#fff3e0', ic: '🌬️' },
     { h: 'Piezas especiales' }, { id: 'tubeIn', name: 'Tubo (entrada)', col: '#43a047', ic: '🟩' }, { id: 'tubeOut', name: 'Tubo (salida)', col: '#1e88e5', ic: '🟦' }, { id: 'portalIn', name: 'Portal (entrada)', col: '#ab47bc', ic: '🌀' }, { id: 'portalOut', name: 'Portal (salida)', col: '#7e57c2', ic: '🔮' }, { id: 'plat', name: 'Plataforma móvil (en un hueco)', col: '#c98a4b', ic: '🟫' },
     { h: 'Decoración' }, { id: 'deco', name: 'Decoración (fuera del campo)', col: '#2e7d32', ic: '🌳' },
     { h: 'Borrar' }, { id: 'erase', name: 'Borrar casilla', col: '#333333', ic: '🧽' }, { id: 'eraseObj', name: 'Quitar obstáculo', col: '#555555', ic: '✖️' }
@@ -65,7 +65,7 @@
     }
     else if (tool === 'up' || tool === 'down') { if (c && c.deco) return; c = ed.cells[k] = c || { t: 'grass', lv: 0 }; c.lv = clamp((c.lv || 0) + (tool === 'up' ? 1 : -1), 0, 10); }
     else if (tool === 'ramp') { if (c && c.deco) c = null; c = ed.cells[k] = c || { t: 'grass', lv: 0 }; c.ramp = true; c.d = edDir; c.t = 'grass'; delete c.s; delete c.rk; delete c.rq; }
-    else if (['crate', 'bumper', 'spin', 'spin4', 'door', 'mover'].includes(tool)) { if (c && c.deco) c = null; c = ed.cells[k] = c || { t: 'grass', lv: 0 }; if (c.plat) return; c.o = tool; c.d = edDir; }
+    else if (['crate', 'bumper', 'spin', 'spin4', 'door', 'mover', 'snail', 'pendulum', 'windmill'].includes(tool)) { if (c && c.deco) c = null; c = ed.cells[k] = c || { t: 'grass', lv: 0 }; if (c.plat) return; c.o = tool; c.d = edDir; }
     else if (tool === 'tubeIn' || tool === 'tubeOut' || tool === 'portalIn' || tool === 'portalOut') {
       if (c && c.deco) c = null;
       c = ed.cells[k] = c || { t: 'grass', lv: 0 }; if (c.plat) return;
@@ -111,7 +111,7 @@
       if (e.s === 'hole') hole = { x: i + 0.5, z: j + 0.5, y: cell.h0, i, j };
     }
     if (start && hole) { const dx = hole.x - start.x, dz = hole.z - start.z; start.dir = Math.abs(dx) > Math.abs(dz) ? [Math.sign(dx), 0] : [0, Math.sign(dz) || 1]; }
-    const blocks = [], bumpers = [], spinners = [];
+    const blocks = [], bumpers = [], spinners = [], critters = [];
     for (const k in data.cells) {
       const [i, j] = k.split(',').map(Number), e = data.cells[k], y = (e.lv || 0) * G.LEVEL_H;
       if (e.o === 'crate') blocks.push({ x0: i + 0.27, x1: i + 0.73, z0: j + 0.27, z1: j + 0.73, y0: y - 0.05, y1: y + 0.41, kind: 'crate' });
@@ -119,6 +119,12 @@
       if (e.o === 'spin') spinners.push({ x: i + 0.5, z: j + 0.5, y, half: 0.9, arms: 2, speed: 1.6, phase: 0 });
       if (e.o === 'spin4') spinners.push({ x: i + 0.5, z: j + 0.5, y, half: 0.9, arms: 4, speed: -1.3, phase: 0 });
       if (e.o === 'door') { const dv = DIRS[e.d || 0], along = dv[0] !== 0, hx = along ? 0.07 : 0.5, hz = along ? 0.5 : 0.07; blocks.push({ x0: i + 0.5 - hx, x1: i + 0.5 + hx, z0: j + 0.5 - hz, z1: j + 0.5 + hz, y0: y - 0.4, y1: y + 0.36, kind: 'door', door: { base: y, h: 0.36, speed: 1.4, phase: (i * 5 + j * 3) % 6 } }); }
+      if (e.o === 'snail' || e.o === 'pendulum' || e.o === 'windmill') {
+        const dv = DIRS[e.d || 0], axis = dv[0] !== 0 ? 'x' : 'z', ph = (i * 5 + j * 3) % 6;
+        if (e.o === 'snail') critters.push({ kind: 'snail', x: i + 0.5, z: j + 0.5, y, axis, amp: 0.7, speed: 0.5, phase: ph });
+        else if (e.o === 'pendulum') critters.push({ kind: 'pendulum', x: i + 0.5, z: j + 0.5, y, axis, half: 0.5, L: 1.2, amp: Math.asin((0.5 - 0.12) / 1.2), speed: 2.0, phase: ph });
+        else addWindmill({ blocks, critters }, { x: i + 0.5, z: j + 0.5, y, fx: dv[0], fz: dv[1], speed: 1.3, phase: ph });
+      }
       if (e.o === 'mover') { const dv = DIRS[e.d || 0], cx = i + 0.5, cz = j + 0.5; blocks.push({ x0: cx - 0.25, x1: cx + 0.25, z0: cz - 0.25, z1: cz + 0.25, y0: y - 0.05, y1: y + G.WALL_H, mover: { axis: dv[0] !== 0 ? 'x' : 'z', cx, cz, amp: 1.0, speed: 1.2, phase: (i * 7 + j * 3) % 6 } }); }
     }
     // tubos (entrada y salida con el mismo número) y plataformas móviles
@@ -159,7 +165,7 @@
     const ti = clamp(data.theme || 0, 0, THEMES.length - 1);
     const props = [];
     for (const k in data.cells) { const e = data.cells[k]; if (!e.deco) continue; const [i, j] = k.split(',').map(Number), pl = THEMES[ti].props || []; if (!pl.length) continue; props.push({ type: pl[(e.p || 0) % pl.length], x: i + 0.5, z: j + 0.5, s: 1, rot: (i * 1.7 + j) % 6.28 }); }
-    return { n: 0, custom: true, title: data.title, campoName: data.title, theme: THEMES[ti], themeIndex: ti, world: ti + 1, par: data.par, width: 3, cells, segs: [], start, hole, walls: buildWalls(cells, open), links, plats, bumpers, blocks, spinners, teles, bounds: { x0: minI, x1: maxI + 1, z0: minJ, z1: maxJ + 1, y0: minY, y1: maxY }, props, openEdges: open };
+    return { n: 0, custom: true, title: data.title, campoName: data.title, theme: THEMES[ti], themeIndex: ti, world: ti + 1, par: data.par, width: 3, cells, segs: [], start, hole, walls: buildWalls(cells, open), links, plats, bumpers, blocks, spinners, critters, teles, bounds: { x0: minI, x1: maxI + 1, z0: minJ, z1: maxJ + 1, y0: minY, y1: maxY }, props, openEdges: open };
   }
   // convierte un hoyo de la carrera (generado) en un hoyo del editor
   function courseToEd(c, n) {
@@ -198,6 +204,10 @@
     }
     for (const b of c.bumpers) putObj(b.x, b.z, 'bumper');
     for (const sp of c.spinners) putObj(sp.x, sp.z, sp.arms >= 4 ? 'spin4' : 'spin');
+    for (const cr of (c.critters || [])) {
+      const d = cr.kind === 'windmill' ? Math.max(0, DIRS.findIndex(v => v[0] === cr.fx && v[1] === cr.fz)) : (cr.axis === 'x' ? 1 : 0);
+      putObj(cr.x, cr.z, cr.kind, { d });
+    }
     for (const pl of (c.plats || [])) { const i = Math.floor((pl.x0 + pl.x1) / 2), j = Math.floor((pl.z0 + pl.z1) / 2); if (!cells[i + ',' + j]) cells[i + ',' + j] = { plat: true, lv: Math.max(0, Math.round(pl.y / L)), d: pl.axis === 'x' ? 1 : 0 }; }
     const tp = (c.theme && c.theme.props) || [];
     for (const pr of (c.props || [])) { const i = Math.floor(pr.x), j = Math.floor(pr.z); if (!cells[i + ',' + j]) cells[i + ',' + j] = { deco: true, lv: 0, p: Math.max(0, tp.indexOf(pr.type)) }; }
@@ -480,7 +490,8 @@
   $('#edList').onclick = () => { Snd.click(); openEdList(); };
   // ---------- archivos de hoyo (formato binario propio de Hoyo 2000) ----------
   const ED_TYPES = ['grass', 'sand', 'ice', 'water', 'boost', 'wind', 'jump', 'traps', 'pit', 'spring', 'bridge', 'spring1'];
-  const ED_OBJS = [null, 'crate', 'bumper', 'spin', 'tubeIn', 'tubeOut', 'spin4', 'door', 'mover', 'portalIn', 'portalOut'];
+  // el número de cada objeto se guarda en los archivos de hoyos: añade los nuevos siempre AL FINAL
+  const ED_OBJS = [null, 'crate', 'bumper', 'spin', 'tubeIn', 'tubeOut', 'spin4', 'door', 'mover', 'portalIn', 'portalOut', 'snail', 'pendulum', 'windmill'];
   const ED_PAIRED = ['tubeIn', 'tubeOut', 'portalIn', 'portalOut'];
   function levelToBytes(d) {
     const title = new TextEncoder().encode((d.title || 'Mi hoyo').slice(0, 60));

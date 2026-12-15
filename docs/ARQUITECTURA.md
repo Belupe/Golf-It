@@ -114,6 +114,7 @@ Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
 ## Física: piezas que se mueven
 
 - **Puertas** (`b.door`): son láminas finas. `collideDoor()` solo empuja la bola hacia los lados por la cara ancha, nunca hacia arriba. Antes se usaba la misma colisión que una caja y, al subir la puerta debajo de la bola, la levantaba o la dejaba atrapada dentro.
+- **Criaturas y máquinas** (`course.critters`): caracol (va y viene de lado a lado), péndulo (un mazo que barre el camino) y molino (dos pilares con un túnel y unas aspas que a ratos lo tapan). Salen en unos 800 de los 2700 hoyos a partir del mundo 2, y también se pueden poner en el editor. Se añaden después de generar el hoyo con su propio generador aleatorio, así que el recorrido, el par y la huella de los hoyos no cambian.
 - **Bola parada**: `restingContacts()` comprueba en cada paso si una puerta, un bloque móvil o un aspa se ha metido en la bola; si es así, la empuja y la pone en movimiento (no cuenta como golpe).
 - **Choques entre bolas** (multijugador en línea): `collideGhosts()` trata las bolas de los demás como esferas de la misma masa (rebote `BALL_E = 0.9`). Si la otra bola está parada, quien choca calcula el choque entero: su bola se frena y a la otra le manda el empujón con `{t:'bump', to, vx, vz}`, que aplica `gotBumped()`. Si las dos se mueven, cada navegador calcula solo lo que le pasa a su bola, usando la velocidad que llega en los mensajes `pos` (que se mandan 20 veces por segundo mientras la bola se mueve). En la salida no se choca, porque todos empiezan en el mismo sitio.
 

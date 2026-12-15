@@ -138,12 +138,12 @@
   };
   const levelReward = (lv) => { const r = { c: 40 * lv }; if (lv % 5 === 0) r.ch = lv >= 20 ? 'o' : (lv >= 10 ? 's' : 'b'); if (EXCL_LEVEL[lv]) r.it = EXCL_LEVEL[lv]; return r; };
   // ---------- objetos exclusivos ----------
-  const CAT_LIST = () => ({ hat: HATS, face: FACES, trail: TRAILS, paint: PAINTS });
-  const CAT_NAME = { hat: 'Gorro', face: 'Cara', trail: 'Estela', paint: 'Pintura' };
+  const CAT_LIST = () => ({ hat: HATS, face: FACES, trail: TRAILS, paint: PAINTS, acc: ACCS });
+  const CAT_NAME = { hat: 'Gorro', face: 'Cara', trail: 'Estela', paint: 'Pintura', acc: 'Accesorio' };
   const itemOf = (code) => { const [cat, id] = code.split(':'); return { cat, id, it: (CAT_LIST()[cat] || []).find(x => x.id === id) }; };
   function itemIconHTML(cat, it, px) {
     if (!it) return '';
-    if (cat === 'hat') return `<span style="font-size:${px * 0.8}px;line-height:1">${it.ic}</span>`;
+    if (cat === 'hat' || cat === 'acc') return `<span style="font-size:${px * 0.8}px;line-height:1">${it.ic}</span>`;
     const src = cat === 'face' ? faceIcon(it) : (cat === 'trail' ? trailIcon(it) : paintIcon(it));
     return `<img src="${src}" style="width:${px}px;height:${px}px;vertical-align:middle;object-fit:contain">`;
   }

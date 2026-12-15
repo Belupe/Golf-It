@@ -73,6 +73,50 @@
     if (vn < 0) { const jj = -1.6 * vn; s.vx += jj * dx; s.vz += jj * dz; if (live && -vn > 0.5) { Snd.wall(-vn); hs.walls++; hs.strokeWall = true; } }
     return true;
   }
+  // ---------------------------------------------------------------- criaturas y máquinas
+  // caracol: va y viene de lado a lado del camino; su concha rebota la bola
+  function snailPos(cr, t) { const s = Math.sin(cr.phase + cr.speed * t) * cr.amp, v = Math.cos(cr.phase + cr.speed * t) * cr.amp * cr.speed; return cr.axis === 'x' ? { x: cr.x + s, z: cr.z, vx: v, vz: 0 } : { x: cr.x, z: cr.z + s, vx: 0, vz: v }; }
+  // péndulo: un mazo colgado que barre el camino de lado a lado
+  function pendAngle(cr, t) { return cr.amp * Math.sin(cr.phase + cr.speed * t); }
+  function pendHead(cr, t) {
+    const th = pendAngle(cr, t), dth = cr.amp * cr.speed * Math.cos(cr.phase + cr.speed * t), py = cr.y + cr.L + 0.18;
+    const off = Math.sin(th) * cr.L, v = Math.cos(th) * cr.L * dth;
+    return { x: cr.x + (cr.axis === 'x' ? off : 0), z: cr.z + (cr.axis === 'z' ? off : 0), y: py - Math.cos(th) * cr.L, vx: cr.axis === 'x' ? v : 0, vz: cr.axis === 'z' ? v : 0 };
+  }
+  // molino: ángulo de las aspas; una aspa tapa el túnel cuando apunta casi hacia abajo
+  const millAngle = (cr, t) => cr.phase + cr.speed * t;
+  function millBlocked(cr, t) { const a = millAngle(cr, t); for (let k = 0; k < 4; k++) { const d = Math.abs(Math.atan2(Math.sin(a + k * Math.PI / 2), Math.cos(a + k * Math.PI / 2))); if (d < 0.32) return true; } return false; }
+  // choque de la bola contra un círculo que se mueve (vista desde arriba). e = rebote, kick = empujón extra
+  function collideMovingCircle(s, x, z, r, vx, vz, e, kick) {
+    const dx = s.x - x, dz = s.z - z, d = Math.hypot(dx, dz), minD = r + R;
+    if (d >= minD) return false;
+    let nx, nz; if (d < 1e-6) { const l = Math.hypot(vx, vz) || 1; nx = vx / l || 1; nz = vz / l; } else { nx = dx / d; nz = dz / d; }
+    s.x = x + nx * minD; s.z = z + nz * minD;
+    const vn = (s.vx - vx) * nx + (s.vz - vz) * nz;
+    if (vn < 0) { s.vx -= (1 + e) * vn * nx; s.vz -= (1 + e) * vn * nz; }
+    const vo = vx * nx + vz * nz; if (vo > 0) { s.vx += nx * vo * kick; s.vz += nz * vo * kick; }    // si viene hacia la bola, la empuja más
+    return -vn;
+  }
+  function collideCritters(s, t, live) {
+    const L = course.critters; if (!L || !L.length) return;
+    for (const cr of L) {
+      if (cr.kind === 'snail') {
+        if (s.y - R > cr.y + 0.42) continue;
+        const p = snailPos(cr, t), hit = collideMovingCircle(s, p.x, p.z, 0.2, p.vx, p.vz, 0.55, 0.4);
+        if (hit && live && hit > 0.4) { Snd.bumper(); msEv('snails'); }
+      } else if (cr.kind === 'pendulum') {
+        const h = pendHead(cr, t); if (Math.abs(h.y - s.y) > 0.17 + R) continue;
+        const hit = collideMovingCircle(s, h.x, h.z, 0.17, h.vx, h.vz, 0.8, 0.9);
+        if (hit !== false) { const sp = Math.hypot(s.vx, s.vz), mx = MAX_SPEED * 1.15; if (sp > mx) { s.vx *= mx / sp; s.vz *= mx / sp; } if (live && hit > 0.3) { Snd.wall(hit); hs.walls++; } }
+      } else if (cr.kind === 'windmill') {
+        if (!millBlocked(cr, t)) continue;
+        // aspa delante del túnel: una lámina fina, como una puerta
+        const fx = cr.x - cr.fx * (cr.half + 0.06), fz = cr.z - cr.fz * (cr.half + 0.06), alongX = cr.fx !== 0;
+        const b = alongX ? { x0: fx - 0.04, x1: fx + 0.04, z0: cr.z - cr.tw, z1: cr.z + cr.tw } : { x0: cr.x - cr.tw, x1: cr.x + cr.tw, z0: fz - 0.04, z1: fz + 0.04 };
+        collideDoor(s, b, cr.y + 0.5, live);
+      }
+    }
+  }
   // Bola parada: las piezas que se mueven (puertas, bloques, aspas) la empujan en vez de atravesarla.
   function restingContacts() {
     if (ball.moving || ball.respawning || ball.inHole || !course) return false;
@@ -82,6 +126,7 @@
       else if (b.mover) collideBox(ball, moverBox(b, t), 0.7, moverVel(b, t), false);
     }
     for (const sp of course.spinners) collideSpinner(ball, sp, t, false);
+    collideCritters(ball, t, false);
     if (Math.abs(ball.x - ox) < 1e-6 && Math.abs(ball.z - oz) < 1e-6) return false;
     ball.vy = 0; ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0;
     ball.ridePlat = null; aim.dragging = false;
@@ -229,6 +274,7 @@
     }
     for (const b of course.bumpers) if (collideCyl(s, b.x, b.z, b.r, b.y, 0.9, 1.1) && live) { Snd.bumper(); flashBumper(b); msEv('bumps'); }
     for (const sp of course.spinners) collideSpinner(s, sp, t, live);
+    collideCritters(s, t, live);
     if (live) collideGhosts(s);
     if (rimCollide(s, live)) { const k = Math.max(0, 1 - 1.5 * dt); s.vx *= k; s.vz *= k; }
     if (s.inHole && s.y < course.hole.y - 0.06) return 'hole';

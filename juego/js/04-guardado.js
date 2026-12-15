@@ -2,8 +2,8 @@
   const SAVE_KEY = 'hoyo2000_v3';
   const defaults = {
     name: 'Jugador' + Math.floor(100 + Math.random() * 900), coins: 250, xp: 0, level: 1,
-    holes: {}, daily: {}, owned: { hat: ['none', 'gorra'], face: ['none', 'feliz', 'contento'], trail: ['ninguna', 'basica'], paint: ['custom', 'blanco'] },
-    eq: { hat: 'gorra', face: 'none', trail: 'basica', paint: 'custom' }, colors: { ball: '#f5f5f5', trailA: '#53e6ff', trailB: '#ff5c8a' },
+    holes: {}, daily: {}, owned: { hat: ['none', 'gorra'], face: ['none', 'feliz', 'contento'], trail: ['ninguna', 'basica'], paint: ['custom', 'blanco'], acc: ['none'] },
+    eq: { hat: 'gorra', face: 'none', trail: 'basica', paint: 'custom', acc: 'none' }, colors: { ball: '#f5f5f5', trailA: '#53e6ff', trailB: '#ff5c8a' },
     rewards: { last: -1, streak: 0 }, wheel: { last: -1 }, editor: [], edDraft: null,
     set: { sound: true, music: true, vol: 0.6, mvol: 0.35, sens: 1, invert: false, control: 'drag', quality: 'alta', shadows: true, guide: false, hints: true }
   };
