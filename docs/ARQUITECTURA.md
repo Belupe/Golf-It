@@ -93,6 +93,7 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 | `bump` | cliente → sala → un jugador | mi bola ha chocado con la de `to`: le llega `{id, vx, vz}` |
 | `chat`, `again` | | chat y revancha |
 | `welcome` | sala → cliente | tu `id` en la sala |
+| `b` | sala → clientes | paquete con las últimas `pos` y `aim` de cada jugador, 20 veces por segundo (el juego ignora las suyas) |
 | `state` | sala → clientes | estado completo de la sala (jugadores, fase) |
 | `begin`, `end`, `left`, `error` | sala → clientes | empieza un hoyo, acaba la partida, alguien se va, error |
 
@@ -101,7 +102,7 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 Todo lo del servidor está en `servidor/src/` (Node.js 22, sin frameworks; solo usa la librería `ws` para los WebSocket y `node:sqlite` para la base de datos):
 
 - Las rutas de `/api/...` están en **un solo sitio**: `api.js`.
-- Las salas viven en memoria (`salas.js`). Si el servidor se reinicia, las partidas en curso se cortan, pero no se pierde nada guardado.
+- Las salas viven en memoria (`salas.js`). Las posiciones y apuntados no se reenvían uno a uno: la sala los junta y manda un paquete `b` cada 50 ms con el último de cada jugador. Eso reduce mucho el trabajo del servidor (medido con `herramientas/prueba-carga.mjs`). Si el servidor se reinicia, las partidas en curso se cortan, pero no se pierde nada guardado.
 - Cuentas, ranking, torneo, retos y hoyos de la comunidad van en SQLite (`comunidad.js`), en el archivo `$DATA_DIR/hoyo2000.sqlite` (en el servidor, `/home/nach/belucm-golfit-datos/`). **Haz copias de esa carpeta.**
 - Detrás de Cloudflare o de un proxy, la IP del jugador (para los límites de peticiones) se lee de `CF-Connecting-IP` o `X-Forwarded-For`.
 - `GET /healthz` dice si el servidor está vivo.

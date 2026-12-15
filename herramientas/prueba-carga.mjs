@@ -41,9 +41,10 @@ if (!isMainThread) {
         }, 50);
       });
       ws.on('message', (d) => {
-        est.recibidos++;
-        const m = JSON.parse(d);
-        if (m.t === 'pos') lat.push(reloj() - m.x);
+        est.paquetes = (est.paquetes || 0) + 1;
+        const m = JSON.parse(d), ahora = reloj();
+        for (const x of m.t === 'b' ? m.m : [m]) if (x.t === 'pos' && x.id !== ws.miId) { est.recibidos++; lat.push(ahora - x.x); }
+        if (m.t === 'welcome') ws.miId = m.id;
       });
       ws.on('error', () => est.errores++);
       ws.on('close', () => { est.cierres++; clearInterval(ws.tm); });
@@ -73,7 +74,7 @@ if (!isMainThread) {
   const pct = (a, p) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(1) : '-';
   const hilos = Math.max(1, Math.min(8, cpus().length - 1));
   console.log(`Servidor ${url} · ${hilos} hilos simulando jugadores · ${seg} s por escalón\n`);
-  console.log('jugadores  salas  conectados  mensajes/s (entran → salen)  latencia p50 / p95 / p99 (ms)  CPU servidor  RAM servidor  ranking p95 (ms)  errores');
+  console.log('jugadores  salas  conectados  mensajes/s (entran → posiciones entregadas)  latencia p50 / p95 / p99 (ms)  CPU servidor  RAM servidor  ranking p95 (ms)  errores');
   for (const n of niveles) {
     const salas = Math.ceil(n / 6), porHilo = Math.ceil(salas / hilos);
     const t0 = ticks(), w0 = Date.now();
@@ -93,7 +94,7 @@ if (!isMainThread) {
     console.log(`${String(n).padStart(9)}  ${String(salas).padStart(5)}  ${String(e.conectados).padStart(10)}  ${String(Math.round(e.enviados / seg)).padStart(12)} → ${String(Math.round(e.recibidos / seg)).padEnd(13)}  ${(pct(lat, 0.5) + ' / ' + pct(lat, 0.95) + ' / ' + pct(lat, 0.99)).padEnd(29)}  ${(Math.round(cpu) + ' %').padStart(12)}  ${(rssMB() + ' MB').padStart(12)}  ${pct(rk, 0.95).padStart(16)}  ${e.errores}`);
     await new Promise((r) => setTimeout(r, 3000));    // que se cierren las salas antes del siguiente escalón
   }
-  console.log('\nLatencia: lo que tarda la posición de un jugador en llegar a los demás de su sala (servidor + red local).');
+  console.log('\nLatencia: lo que tarda la posición de un jugador en llegar a los demás de su sala (incluye la espera de hasta 50 ms del paquete).');
   console.log('CPU: % de un núcleo (100 % = un núcleo entero; Node usa uno para todo el juego).');
   if (srv) { srv.kill('SIGTERM'); rmSync(datos, { recursive: true, force: true }); }
   process.exit(0);

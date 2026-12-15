@@ -56,6 +56,7 @@
     },
     onMsg(m) {
       switch (m.t) {
+        case 'b': { if (Array.isArray(m.m)) for (const x of m.m) if (x && x.id !== this.id) this.onMsg(x); break; }   // paquete de posiciones y apuntados
         case 'welcome': this.id = m.id; this.send({ t: 'hello', name: save.name, cos: myCos() }); break;
         case 'error': { const was = mode === 'online' && state !== 'menu'; this.leave(true); if (was) openMenu(); this.fail(m.msg || 'Error de la sala'); break; }
         case 'state': this.st = m; if (m.phase === 'lobby') this.showLobby(); else if (state === 'spectate') showSpectate(); syncGhosts(); break;

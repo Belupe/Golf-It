@@ -3,6 +3,7 @@
 import { MAX_PLAYERS, TOTAL_HOLES, code } from './comun.js';
 
 const salas = new Map();   // código -> Room
+const FLUSH_MS = 50;       // cada cuánto manda la sala las posiciones juntas (20 veces por segundo)
 
 export function getRoom(nombre) {
   let r = salas.get(nombre);
@@ -34,8 +35,24 @@ export class Room {
     this.phase = 'lobby'; this.room = room; this.public = room.startsWith('P'); this.created = this.touched = Date.now();
     this.hostId = null; this.holes = []; this.idx = 0; this.nextId = 1;
     this.holeDeadline = 0; this.autoStartAt = 0; this.timer = null;
+    this.pend = new Map(); this.flushT = null;
   }
-  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } }
+  stop() { if (this.timer) { clearInterval(this.timer); this.timer = null; } clearTimeout(this.flushT); this.flushT = null; this.pend.clear(); }
+  // Posiciones y apuntados: en vez de reenviar cada mensaje al momento, la sala los junta y 20 veces por
+  // segundo manda un solo paquete {t:'b', m:[...]} a todos, con solo el último de cada jugador.
+  // Así el servidor hace muchísimos menos envíos (cada jugador manda hasta 30 mensajes por segundo).
+  // El paquete llega también a quien lo mandó; el juego ignora los mensajes con su propio id.
+  relay(msg) {
+    this.pend.set(msg.t + msg.id, msg);
+    if (!this.flushT) this.flushT = setTimeout(() => this.flush(), FLUSH_MS);
+  }
+  flush() {
+    this.flushT = null;
+    if (!this.pend.size) return;
+    const m = JSON.stringify({ t: 'b', m: [...this.pend.values()] });
+    this.pend.clear();
+    for (const s of this.socks.values()) if (s.ws.readyState === 1) { try { s.ws.send(m); } catch (e) { } }
+  }
   // un jugador entra con su WebSocket (librería «ws»)
   join(ws) {
     this.touched = Date.now();
@@ -98,12 +115,12 @@ export class Room {
         break;
       case 'pos':
         { const v = (x) => Math.max(-20, Math.min(20, +x || 0));
-          this.broadcast({ t: 'pos', id, x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, m: m.m ? 1 : 0, vx: v(m.vx), vz: v(m.vz) }, id); }
+          this.relay({ t: 'pos', id, x: +m.x || 0, y: +m.y || 0, z: +m.z || 0, m: m.m ? 1 : 0, vx: v(m.vx), vz: v(m.vz) }); }
         break;
       case 'aim': {
         // cómo apunta y su cámara (para los que le están mirando)
         const n = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
-        this.broadcast({ t: 'aim', id, a: n(m.a, -100, 100), p: n(m.p, -1, 1), y: n(m.y, -1000, 1000), pi: n(m.pi, 0, 2), d: n(m.d, 1, 30) }, id);
+        this.relay({ t: 'aim', id, a: n(m.a, -100, 100), p: n(m.p, -1, 1), y: n(m.y, -1000, 1000), pi: n(m.pi, 0, 2), d: n(m.d, 1, 30) });
         break;
       }
       case 'react': {
