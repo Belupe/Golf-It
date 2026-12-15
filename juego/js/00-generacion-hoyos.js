@@ -140,7 +140,7 @@ function addCritters(c, world, seed) {
   if (world < 2 || !c.segs) return c;
   const rng = mulberry32(hashSeed(seed));
   const kinds = ['snail']; if (world >= 4) kinds.push('windmill'); if (world >= 6) kinds.push('pendulum');
-  let want = rng() < 0.5 ? 1 : 0; if (want && world >= 8 && rng() < 0.3) want = 2;
+  let want = rng() < 0.12 ? 1 : 0;   // ~12 %: unos 180 de los 2700 hoyos, repartidos al azar if (want && world >= 8 && rng() < 0.3) want = 2;
   if (!want) return c;
   const busy = [c.start, c.hole].concat(c.bumpers, c.spinners, c.blocks.map((b) => ({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2 })),
     (c.teles || []).reduce((a, t) => a.concat([t.in, t.out]), []), (c.plats || []).map((p) => ({ x: (p.x0 + p.x1) / 2, z: (p.z0 + p.z1) / 2 })));
