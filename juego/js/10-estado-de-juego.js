@@ -215,7 +215,7 @@
   }
   function resetBall() {
     ball.x = course.start.x; ball.z = course.start.z; ball.y = course.start.y + R;
-    ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.teleCd = 0; ball.jumpCell = null; ball.movingTime = 0; ball.inHole = false; ball.ridePlat = null; ball.onPlat = null; ball.respawning = false; respTok++; ball.escaped = false; ball.vyr = 0;
+    ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.teleCd = 0; ball.jumpCell = null; ball.movingTime = 0; ball.inHole = false; ball.ridePlat = null; ball.onPlat = null; ball.respawning = false; respTok++; ball.escaped = false; ball.vyr = 0; ball.loop = null;
     ball.safe = { x: ball.x, y: ball.y, z: ball.z };
     if (player) { player.root.position.set(ball.x, ball.y, ball.z); player.root.scale.setScalar(R); player.root.visible = true; }
     aim.dirty = true;
@@ -255,6 +255,16 @@
       add(head, geo('cyl', 0.17, 0.17, 0.3, 20), stdMat('#e53935', { roughness: 0.45 }), 0, 0, 0, rx, 0, rz);
       add(head, geo('cyl', 0.18, 0.18, 0.04, 20), metal, cr.axis === 'z' ? 0.15 : 0, 0, cr.axis === 'x' ? 0.15 : 0, rx, 0, rz);
       add(head, geo('cyl', 0.18, 0.18, 0.04, 20), metal, cr.axis === 'z' ? -0.15 : 0, 0, cr.axis === 'x' ? -0.15 : 0, rx, 0, rz);
+    } else if (cr.kind === 'loop') {
+      // looping: una banda transparente (para ver la bola dentro) con dos raíles amarillos
+      const alongX = cr.fx !== 0, rr = cr.r + R + 0.01, cy = R + cr.r, W = 0.34;
+      const banda = new THREE.Mesh(track(new THREE.CylinderGeometry(rr, rr, W, 56, 1, true)), track(new THREE.MeshStandardMaterial({ color: new THREE.Color('#4fc3f7'), transparent: true, opacity: 0.45, side: THREE.DoubleSide, roughness: 0.15, metalness: 0.1, depthWrite: false })));
+      banda.position.y = cy; if (alongX) banda.rotation.x = Math.PI / 2; else banda.rotation.z = Math.PI / 2; banda.renderOrder = 3; grp.add(banda);
+      const rail = stdMat('#ffca28', { metalness: 0.5, roughness: 0.3 });
+      for (const s of [-1, 1]) {
+        const t = add(grp, geo('torus', rr, 0.028, 56), rail, alongX ? 0 : s * W / 2, cy, alongX ? s * W / 2 : 0);
+        if (!alongX) t.rotation.y = Math.PI / 2;
+      }
     } else if (cr.kind === 'windmill') {
       // torre con túnel, tejado cónico y aspas delante (giran alrededor del eje del camino)
       const pared = stdMat('#fff3e0', { roughness: 0.85 }), tejado = stdMat('#c62828', { roughness: 0.6 }), madera = stdMat('#795548', { roughness: 0.7 });

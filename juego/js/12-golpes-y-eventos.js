@@ -7,7 +7,7 @@
     Snd.init();
     const sp = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
     ball.vx = dx * sp; ball.vz = dz * sp; ball.vy = 0;
-    ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.inHole = false; ball.tBase = null; ball.escaped = false; ball.vyr = 0;
+    ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.inHole = false; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null;
     if (!ball.ridePlat && cellAt(ball.x, ball.z)) ball.safe = { x: ball.x, y: ball.y, z: ball.z };
     ball.ridePlat = null;
     strokes++; clockOn = true; updateHUD(); Snd.hit(power); hs.strokeWall = false; msEv('shots');
@@ -31,7 +31,7 @@
     const sx = ball.x, sz = ball.z;
     const c = cellAt(sx, sz);
     splash(sx, kind === 'agua' ? (c ? c.h0 : oceanY) : (c ? c.h0 : ball.y), sz, kind === 'trampa');
-    ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.inHole = false; ball.ridePlat = null; ball.escaped = false; ball.vyr = 0;
+    ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.inHole = false; ball.ridePlat = null; ball.escaped = false; ball.vyr = 0; ball.loop = null;
     Snd.setRoll(0); strokes++; updateHUD(); Snd.water(); hs.hazards++;
     toast(kind === 'agua' ? '💦 ¡Al agua! +1 golpe' : (kind === 'trampa' ? '🕳️ ¡Agujero trampa! +1 golpe' : '🕳️ ¡Fuera del campo! +1 golpe'));
     if (player) player.root.visible = false;

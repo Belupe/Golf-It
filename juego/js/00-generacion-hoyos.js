@@ -131,15 +131,15 @@ function generateHole(n) {
   c.campo = campoOf(n); c.campoName = campoName(c.campo); c.inCampo = ((n - 1) % G.PER_CAMPO) + 1;
   return addCritters(c, world, n * 131 + 5);
 }
-// ---------------------------------------------------------------- criaturas y máquinas (caracol, molino, péndulo)
+// ---------------------------------------------------------------- máquinas del recorrido (looping, molino, péndulo)
 // Se añaden DESPUÉS de generar el hoyo y con su propio generador aleatorio, así que el recorrido, las casillas,
 // el par y el resto de obstáculos de cada hoyo siguen exactamente igual que antes.
-// Mundo 2+: caracol · mundo 4+: molino · mundo 6+: péndulo.
+// Mundo 2+: looping · mundo 4+: molino · mundo 6+: péndulo.
 function addCritters(c, world, seed) {
   c.critters = [];
   if (world < 2 || !c.segs) return c;
   const rng = mulberry32(hashSeed(seed));
-  const kinds = ['snail']; if (world >= 4) kinds.push('windmill'); if (world >= 6) kinds.push('pendulum');
+  const kinds = ['loop']; if (world >= 4) kinds.push('windmill'); if (world >= 6) kinds.push('pendulum');
   // ~12 %: unos 180 de los 2700 hoyos, repartidos al azar
   let want = rng() < 0.12 ? 1 : 0; if (want && world >= 8 && rng() < 0.3) want = 2;
   if (!want) return c;
@@ -153,8 +153,11 @@ function addCritters(c, world, seed) {
       const row = seg.offs.map((o) => c.cells.get(ckey(seg.start[0] + seg.dir[0] * r + seg.perp[0] * o, seg.start[1] + seg.dir[1] * r + seg.perp[1] * o)));
       if (row.some((x) => !x || x.type !== 'grass' || x.h0 !== x.h1 || x.h0 !== row[0].h0)) continue;
       const mid = (seg.offs[0] + seg.offs[seg.offs.length - 1]) / 2;
+      // el looping ocupa también media casilla antes y después: esas filas tienen que ser llanas y a la misma altura
+      const vecina = (dr) => { const q = c.cells.get(ckey(seg.start[0] + seg.dir[0] * (r + dr) + seg.perp[0] * Math.round(mid), seg.start[1] + seg.dir[1] * (r + dr) + seg.perp[1] * Math.round(mid))); return q && q.type === 'grass' && q.h0 === q.h1 && q.h0 === row[0].h0; };
+      const llano = vecina(-1) && vecina(1);
       const x = seg.start[0] + seg.dir[0] * r + seg.perp[0] * mid + 0.5, z = seg.start[1] + seg.dir[1] * r + seg.perp[1] * mid + 0.5;
-      cands.push({ seg, r, x, z, y: row[0].h0, w: seg.offs.length, mid });
+      cands.push({ seg, r, x, z, y: row[0].h0, w: seg.offs.length, mid, llano });
     }
   }
   for (let k = cands.length - 1; k > 0; k--) { const q = Math.floor(rng() * (k + 1)); const t = cands[k]; cands[k] = cands[q]; cands[q] = t; }
@@ -163,9 +166,9 @@ function addCritters(c, world, seed) {
     if (busy.some((b) => b && Math.hypot(b.x - cd.x, b.z - cd.z) < 2.2)) continue;
     const kind = kinds[Math.floor(rng() * kinds.length)], seg = cd.seg;
     const along = seg.dir[0] !== 0 ? 'x' : 'z', across = along === 'x' ? 'z' : 'x';
-    if (kind === 'snail') {
-      if (cd.w < 2) continue;
-      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, axis: across, amp: cd.w / 2 - 0.32, speed: 0.35 + rng() * 0.25, phase: rng() * 6.283 });
+    if (kind === 'loop') {
+      if (!cd.llano) continue;
+      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, fx: seg.dir[0], fz: seg.dir[1], r: 0.55 });
     } else if (kind === 'pendulum') {
       if (cd.w > 3) continue;
       c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, axis: across, half: cd.w / 2, L: 1.2, amp: Math.asin(Math.min(0.95, (cd.w / 2 - 0.12) / 1.2)), speed: 1.6 + rng() * 0.8, phase: rng() * 6.283 });

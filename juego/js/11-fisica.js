@@ -117,6 +117,46 @@
       }
     }
   }
+  // ---------------------------------------------------------------- looping
+  // Un aro vertical por el que la bola da la vuelta completa. Al pasar por su centro hacia delante, la bola
+  // "se engancha" y recorre el círculo: sube perdiendo velocidad por la gravedad y vuelve a bajar.
+  // - Si llega arriba sin velocidad suficiente (la pista deja de sujetarla), se suelta y cae.
+  // - Si se para antes de la mitad, vuelve hacia atrás por donde entró.
+  const LOOP_G = 9.8 * 0.72;          // la misma gravedad que en las rampas
+  function loopStep(s, dt) {
+    const L = s.loop, cr = L.cr;
+    L.v -= (LOOP_G * Math.sin(L.th) + 0.5 * Math.sign(L.v)) * dt;     // gravedad a lo largo de la pista + rozamiento
+    L.th += L.v / cr.r * dt;
+    const th = L.th, fx = cr.fx, fz = cr.fz;
+    s.movingTime += dt;
+    if (th >= 2 * Math.PI || th <= 0) {
+      // sale por abajo: hacia delante si ha dado la vuelta, hacia atrás si no
+      const fwd = th >= 2 * Math.PI, sp = Math.abs(L.v);
+      s.loop = null; s.air = false; s.vy = 0; s.y = cr.y + R;
+      s.x = cr.x + fx * (fwd ? 0.03 : -0.03); s.z = cr.z + fz * (fwd ? 0.03 : -0.03);
+      s.vx = fx * sp * (fwd ? 1 : -1); s.vz = fz * sp * (fwd ? 1 : -1);
+      return null;
+    }
+    const vh = L.v * Math.cos(th), vy = L.v * Math.sin(th);
+    s.x = cr.x + fx * cr.r * Math.sin(th); s.z = cr.z + fz * cr.r * Math.sin(th); s.y = cr.y + R + cr.r * (1 - Math.cos(th));
+    s.vx = fx * vh; s.vz = fz * vh; s.vy = vy;
+    // ¿la pista todavía empuja la bola? (en la parte de arriba hace falta ir rápido)
+    if (L.v * L.v / cr.r + LOOP_G * Math.cos(th) < 0) { s.loop = null; s.air = true; }
+    return null;
+  }
+  function checkLoopEntry(s, ox, oz) {
+    const L = course.critters; if (!L || !L.length) return false;
+    for (const cr of L) {
+      if (cr.kind !== 'loop') continue;
+      const a0 = (ox - cr.x) * cr.fx + (oz - cr.z) * cr.fz, a1 = (s.x - cr.x) * cr.fx + (s.z - cr.z) * cr.fz;
+      const lat = (s.x - cr.x) * -cr.fz + (s.z - cr.z) * cr.fx, vf = s.vx * cr.fx + s.vz * cr.fz;
+      if (a0 < 0 && a1 >= 0 && Math.abs(lat) < 0.3 && vf > 0.3 && Math.abs(s.y - (cr.y + R)) < 0.06) {
+        s.loop = { cr, th: 0.0001, v: Math.hypot(s.vx, s.vz) }; s.x = cr.x; s.z = cr.z; s.air = true; s.jumpCell = null;
+        return true;
+      }
+    }
+    return false;
+  }
   // Bola parada: las piezas que se mueven (puertas, bloques, aspas) la empujan en vez de atravesarla.
   function restingContacts() {
     if (ball.moving || ball.respawning || ball.inHole || !course) return false;
@@ -128,7 +168,7 @@
     for (const sp of course.spinners) collideSpinner(ball, sp, t, false);
     collideCritters(ball, t, false);
     if (Math.abs(ball.x - ox) < 1e-6 && Math.abs(ball.z - oz) < 1e-6) return false;
-    ball.vy = 0; ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0;
+    ball.vy = 0; ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null;
     ball.ridePlat = null; aim.dragging = false;
     return true;
   }
@@ -182,13 +222,14 @@
     const g = ghosts.get(fromId); if (g) g.noHit = simTime + 0.25;      // que no vuelva a chocar con la misma bola enseguida
     if (ball.moving) { ball.vx += vx; ball.vz += vz; return; }
     ball.vx = vx; ball.vz = vz; ball.vy = 0;
-    ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.ridePlat = null;
+    ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.ridePlat = null;
     aim.dragging = false;
     const p = net.st && net.st.players.find(x => x.id === fromId);
     toast('💥 ¡Te ha empujado ' + esc(p ? p.name : 'otro jugador') + '!', 1600);
   }
   const _wb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 };
   function integrate(s, dt, t, live) {
+    if (s.loop) return loopStep(s, dt);
     let c = cellAt(s.x, s.z), pl = null;
     if (!c && course.plats && course.plats.length) { const p = platAt(s.x, s.z, t); if (p && s.y - R >= p.y - 0.12) { pl = p; c = p.cell || (p.cell = { type: 'plat', h0: p.y, h1: p.y, dir: [0, 1], i: -9999, j: -9999 }); } }
     s.onPlat = pl;
@@ -248,6 +289,7 @@
     s.teleCd -= dt;
     const ox = s.x, oz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
+    if (!s.air && checkLoopEntry(s, ox, oz)) { if (live) Snd.jump(); return null; }
     // borde de un escalón más alto: choca contra la pared lateral en vez de subirse
     {
       const nc = cellAt(s.x, s.z);

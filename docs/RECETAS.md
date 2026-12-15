@@ -73,9 +73,9 @@ Para empezar de cero, borra los datos del sitio: F12 → Aplicación → Almacen
 2. En `buildAcc()`, añade un `case` con su modelo 3D. La bola mide 1 de radio, `+z` es la parte de delante y los ojos están en `y = 0,25`. Copia uno parecido (las gafas usan la función `gafas()`).
 3. Pruébalo en la tienda, pestaña 🕶️.
 
-## Añadir una criatura o máquina al recorrido
+## Añadir una máquina al recorrido
 
-Las de ahora son el caracol, el péndulo y el molino:
+Las de ahora son el looping, el péndulo y el molino:
 
 1. **Dónde salen:** `addCritters()` en `00-generacion-hoyos.js`. Usa su propio generador aleatorio, así que añadir una no cambia el recorrido, el par ni los demás obstáculos de los hoyos.
 2. **Cómo choca la bola:** `collideCritters()` en `11-fisica.js`. `collideMovingCircle()` sirve para casi todo lo que se mueve.
