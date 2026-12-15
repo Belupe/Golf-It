@@ -1,4 +1,4 @@
-// Comprobaciones rápidas que se ejecutan en GitHub en cada pull request (y que puedes lanzar tú: node herramientas/comprobar.js)
+// Comprobaciones rápidas que se ejecutan en GitHub en cada pull request (y que puedes lanzar tú: npm run check)
 // 1) el juego se puede juntar  2) el código no tiene errores de sintaxis  3) los hoyos se siguen generando igual
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const R = path.join(__dirname, '..');
@@ -16,10 +16,8 @@ catch (e) {
   if (m) { let ln = +m[1]; for (const f of orden.filter(f => f.startsWith('juego/js/'))) { const n = fs.readFileSync(path.join(R, f), 'utf8').split('\n').length - 1; if (ln <= n) { donde = ` (${f}, línea ${ln})`; break; } ln -= n; } }
   mal('Error de sintaxis en el juego: ' + e.message + donde + '. Ojo: a veces el fallo real está un poco antes, por ejemplo una llave sin cerrar.');
 }
-for (const f of ['servidor/src/index.js', 'web/functions/api/_router.js']) {
-  const tmp = path.join(require('os').tmpdir(), 'h2k-' + path.basename(f, '.js') + '.mjs');
-  fs.copyFileSync(path.join(R, f), tmp);
-  const r = require('child_process').spawnSync(process.execPath, ['--check', tmp], { encoding: 'utf8' });
+for (const f of fs.readdirSync(path.join(R, 'servidor/src')).filter(f => f.endsWith('.js')).map(f => 'servidor/src/' + f)) {
+  const r = require('child_process').spawnSync(process.execPath, ['--check', path.join(R, f)], { encoding: 'utf8' });
   if (r.status) mal('Error de sintaxis en ' + f + ':\n' + r.stderr.split('\n').slice(0, 5).join('\n')); else console.log('✔ ' + f + ' no tiene errores de sintaxis');
 }
 // los hoyos tienen que seguir siendo los mismos para todos los jugadores

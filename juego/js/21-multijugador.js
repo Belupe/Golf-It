@@ -62,6 +62,7 @@
         case 'aim': { const g = ghosts.get(m.id); if (g) g.aim = { a: m.a, p: m.p, y: m.y, pi: m.pi, d: m.d }; break; }
         case 'shot': { const g = ghosts.get(m.id); if (g) { g.strokes = m.strokes; if (g.aim) g.aim.p = -1; } if (state === 'spectate') specBar(); break; }
         case 'react': { if (m.id !== this.id) specGotReact(m); break; }
+        case 'bump': { if (m.to === this.id) gotBumped(+m.vx || 0, +m.vz || 0); break; }
         case 'pos': { const g = ghosts.get(m.id); if (g) { g.mv = !!m.m; g.tx = m.x; g.ty = m.y; g.tz = m.z; if (!g.seen) { g.x = m.x; g.y = m.y; g.z = m.z; g.seen = true; } } break; }
         case 'holed': { const g = ghosts.get(m.id); const p = this.st && this.st.players.find(x => x.id === m.id); if (g) { g.done = true; g.strokes = m.strokes; } if (spec.id === m.id && state === 'spectate') setTimeout(() => specNext(1, true), 1300); if (m.id !== this.id && p) toast(`⛳ ${p.name}: ${m.strokes} golpe${m.strokes === 1 ? '' : 's'}`, 1600); break; }
         case 'left': { const g = ghosts.get(m.id); if (g && g.model) disposeBallModel(g.model); ghosts.delete(m.id); break; }

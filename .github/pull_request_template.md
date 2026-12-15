@@ -12,8 +12,8 @@
 
 ## Comprobado
 
-- [ ] Lo he probado con `PROBAR.bat` y no salen errores en la consola (F12)
+- [ ] Lo he probado con `npm run dev` (o `PROBAR.bat`) y no salen errores en la consola (F12)
 - [ ] Se ve bien en tamaño de móvil, en vertical y en horizontal
-- [ ] `node herramientas/comprobar.js` sale bien
+- [ ] `npm run check` sale bien
 - [ ] No cambia el `id` de ningún objeto ni el formato de guardado (o lo explico arriba)
-- [ ] Si toca el servidor, lo he probado con el servidor en local (`?api=http://localhost:8790/api`)
+- [ ] Si toca el servidor, lo he probado con `npm run dev`

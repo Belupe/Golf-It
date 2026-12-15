@@ -5,19 +5,19 @@ Guía técnica para entender el código antes de tocarlo. Para saber qué hay en
 ## Piezas
 
 ```
-Navegador (un solo HTML)                       Cloudflare
-┌──────────────────────────────┐              ┌─────────────────────────────────────┐
-│ three.js r160 (global THREE) │   /api/*     │ Pages: hoyo2000.pages.dev           │
-│ 00-generacion-hoyos.js       │ ───────────▶ │   web/functions/api → _router.js    │
-│ 01…27 (una sola IIFE)        │   WebSocket  │ Worker: hoyo2000-mp (servidor/)     │
-│ localStorage (partida)       │ ◀──────────▶ │   Room · Lobby · Community (SQLite) │
-└──────────────────────────────┘              └─────────────────────────────────────┘
+Navegador                                        Servidor propio (Node.js nativo) · golfit.belucm.me
+┌──────────────────────────────┐   /  (web)    ┌──────────────────────────────────────────────┐
+│ three.js r160 (global THREE) │ ◀──────────── │ estaticos.js  dist/ (br/gzip, caché)         │
+│ 00-generacion-hoyos.js       │   /api/*      │ api.js → comunidad.js (SQLite)              │
+│ 01…27 (una sola IIFE)        │ ────────────▶ │                                              │
+│ localStorage (partida)       │   WebSocket   │ salas.js  Room · quick (en memoria)          │
+└──────────────────────────────┘ ◀──────────▶  └──────────────────────────────────────────────┘
 ```
 
 - **Sin framework ni bundler.** Es JavaScript normal. `herramientas/orden.txt` dice en qué orden se pegan los archivos.
 - **`00-generacion-hoyos.js`** es global y no tiene estado. Exporta `G` (constantes: `G.TOTAL` = 2700 hoyos, mundos y campos), `THEMES`, `generateHole(n)`, `generateDaily()`, `generateCourse()` y `heightAtPoint()`. Es **determinista**: el mismo `n` da siempre el mismo hoyo. Si cambias cómo se genera, **cambias los hoyos que ya ha jugado todo el mundo**, con sus récords y estrellas. Hazlo solo a propósito.
 - **`01`…`27`** forman una IIFE `(function(){ 'use strict'; … })();` partida en archivos. Todo comparte ámbito: una función declarada en `22-editor.js` se puede usar en `16-menu.js`. Gracias al *hoisting* de `function` el orden importa poco, pero las `const` y `let` sí tienen que estar declaradas antes de usarse al cargar (TDZ).
-- **`API`** (en `01`) apunta a `location.origin + '/api'` en la web publicada y a `https://hoyo2000-mp.kiriill-escobero.workers.dev/api` al abrir el archivo local. Se puede forzar con `?api=URL`.
+- **`API`** (en `01`) apunta a `location.origin + '/api'` cuando el juego se sirve por http(s) (la web publicada o `npm run dev`) y a `https://golfit.belucm.me/api` al abrir el archivo suelto (`file://`). Se puede forzar con `?api=URL`.
 
 ## Estado global (variables más usadas)
 
@@ -90,6 +90,7 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 | `shot` | cliente → sala | golpe |
 | `holed` | cliente → sala | ha metido la bola |
 | `react` | cliente → sala | reacción `{e: 0..3, to?}`; la ve toda la sala |
+| `bump` | cliente → sala → un jugador | mi bola ha chocado con la de `to`: le llega `{id, vx, vz}` |
 | `chat`, `again` | | chat y revancha |
 | `welcome` | sala → cliente | tu `id` en la sala |
 | `state` | sala → clientes | estado completo de la sala (jugadores, fase) |
@@ -97,7 +98,23 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 
 ## Servidor
 
-Las direcciones que usa el juego para hablar con su propio servidor (salas, ranking, retos, cuentas) están en `servidor/src/index.js`. Están **dos veces**: en ese archivo y en `web/functions/api/_router.js`, que reenvía `hoyo2000.pages.dev/api/...` al mismo servidor. Si añades una, ponla en los dos sitios.
+Todo lo del servidor está en `servidor/src/` (Node.js 22, sin frameworks; solo usa la librería `ws` para los WebSocket y `node:sqlite` para la base de datos):
+
+- Las rutas de `/api/...` están en **un solo sitio**: `api.js`.
+- Las salas viven en memoria (`salas.js`). Si el servidor se reinicia, las partidas en curso se cortan, pero no se pierde nada guardado.
+- Cuentas, ranking, torneo, retos y hoyos de la comunidad van en SQLite (`comunidad.js`), en el archivo `$DATA_DIR/hoyo2000.sqlite` (en el servidor, `/home/nach/belucm-golfit-datos/`). **Haz copias de esa carpeta.**
+- Detrás de Cloudflare o de un proxy, la IP del jugador (para los límites de peticiones) se lee de `CF-Connecting-IP` o `X-Forwarded-For`.
+- `GET /healthz` dice si el servidor está vivo.
+
+Variables de entorno: `PORT` (8080), `DATA_DIR` (carpeta de la base de datos), `STATIC_DIR` (la web construida, `dist/`).
+
+Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
+
+## Física: piezas que se mueven
+
+- **Puertas** (`b.door`): son láminas finas. `collideDoor()` solo empuja la bola hacia los lados por la cara ancha, nunca hacia arriba. Antes se usaba la misma colisión que una caja y, al subir la puerta debajo de la bola, la levantaba o la dejaba atrapada dentro.
+- **Bola parada**: `restingContacts()` comprueba en cada paso si una puerta, un bloque móvil o un aspa se ha metido en la bola; si es así, la empuja y la pone en movimiento (no cuenta como golpe).
+- **Choques entre bolas** (multijugador en línea): `collideGhosts()` trata las bolas de los demás como esferas de la misma masa. Como cada bola la mueve el navegador de su dueño, al chocar se manda `{t:'bump', to, vx, vz}` y el otro aplica el empujón con `gotBumped()`. En la salida no se choca, porque todos empiezan en el mismo sitio.
 
 ## Cosas que no hay que romper
 
@@ -109,3 +126,4 @@ Las direcciones que usa el juego para hablar con su propio servidor (salas, rank
 - **Las capas por encima del juego** (`#hud`) tienen `pointer-events: none`. Si añades botones dentro, ponles `pointer-events: auto`, o no se podrán pulsar.
 - **Funcionar sin `localStorage`.** En el colegio el navegador no deja guardar, así que todo acceso a `localStorage` va dentro de `try/catch`.
 - **El cortafuegos del colegio.** La web solo habla con su propio dominio (`/api`). No añadas peticiones a otras webs, librerías por CDN ni fuentes externas.
+- **La base de datos.** No cambies columnas existentes de las tablas de `comunidad.js`; añade columnas nuevas con `ALTER TABLE … ADD COLUMN` comprobando antes si existen.

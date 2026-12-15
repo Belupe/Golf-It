@@ -12,6 +12,7 @@
   if (typeof THREE === 'undefined') { document.body.innerHTML = '<div style="color:#fff;font:18px system-ui;padding:40px;text-align:center">No se ha podido cargar el motor 3D. Abre el juego con Chrome o Edge actualizados.</div>'; return; }
   if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
   const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-  const API = new URLSearchParams(location.search).get('api') || ((location.protocol === 'http:' || location.protocol === 'https:') && /pages\.dev$|workers\.dev$/.test(location.hostname)
-    ? location.origin + '/api' : 'https://hoyo2000-mp.kiriill-escobero.workers.dev/api');
+  // El servidor sirve la web y la API en el mismo sitio (/api). Abriendo el archivo suelto (file://) se usa el servidor publicado.
+  const API_PUBLICA = 'https://golfit.belucm.me/api';
+  const API = new URLSearchParams(location.search).get('api') || (location.protocol === 'http:' || location.protocol === 'https:' ? location.origin + '/api' : API_PUBLICA);
   const M_PER_CELL = 2;

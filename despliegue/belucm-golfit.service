@@ -1,0 +1,29 @@
+# Servicio systemd de Hoyo 2000 (golfit.belucm.me). Se instala con: sudo sh despliegue/instalar.sh
+[Unit]
+Description=Hoyo 2000 · minigolf (golfit.belucm.me)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nach
+Group=nach
+WorkingDirectory=/home/nach/belucm-golfit
+Environment=NODE_ENV=production
+Environment=PORT=8470
+Environment=DATA_DIR=/home/nach/belucm-golfit-datos
+Environment=STATIC_DIR=/home/nach/belucm-golfit/dist
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning servidor/src/index.js
+Restart=always
+RestartSec=3
+# protección básica: solo puede escribir en su carpeta de datos
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/nach/belucm-golfit-datos
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

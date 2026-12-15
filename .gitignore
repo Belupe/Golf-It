@@ -1,10 +1,13 @@
 # Se generan al construir: no se suben
 salida/
-web/public/index.html
-web/public/three-r160.min.js
+dist/
 node_modules/
-.wrangler/
-.dev.vars
+# Base de datos del servidor (cuentas, ranking…): nunca al repositorio
+servidor/datos/
+servidor/datos-dev/
+*.sqlite
+*.sqlite-*
+.env
 *.log
 .DS_Store
 Thumbs.db

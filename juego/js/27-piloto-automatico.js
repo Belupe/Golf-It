@@ -154,7 +154,7 @@
   window.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'p' && course && state === 'play' && e.target.tagName !== 'INPUT') { if (auto.on) { auto.stop(); toast('Piloto automático apagado'); } else if (course.n > 0 && mode === 'career') { auto.start(course.n); } } });
 
   window.HOYO2000 = {
-    get course() { return course; },
+    get course() { return course; }, get _bola() { return ball; }, get _fantasmas() { return ghosts; },
     auto, loadHole, loadDaily, shoot, openMissions, msClaim, get save() { return save; }, get acc() { return ACC; }, chalPick, get aim() { return { a: aim.angle, p: aim.dragPower, d: aim.dragging }; }, ballScreen, _chal: (c, n) => chalPick(c, n), _ed: { toBytes: (d) => levelToBytes(d), fromBytes: (u) => bytesToLevel(u), toCourse: (d) => edToCourse(d), test: (d) => edTest(d), verify: (d) => autoVerify(d) }, get ms() { return msEnsure(); }, get hs() { return hs; }, openCareer, openShop, openEditor, openMultiplayer, openRewards, openWheel, openSettings, startMatch, net, API,
     _cerca: () => { if (!course || state !== 'play' || ball.moving) return; const H = course.hole, c0 = cellAt(H.x, H.z - 0.6) ? [0, -0.6] : (cellAt(H.x, H.z + 0.6) ? [0, 0.6] : (cellAt(H.x - 0.6, H.z) ? [-0.6, 0] : [0.6, 0])); ball.x = H.x + c0[0]; ball.z = H.z + c0[1]; ball.y = H.y + R; aim.angle = Math.atan2(-c0[0], -c0[1]); aim.power = 0.1; },
     botPlay: (n, sk) => botPlay(careerHole(n), sk || 0.7),

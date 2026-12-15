@@ -2,7 +2,12 @@
 
 ## Cómo se juntan
 
-El juego final es **un solo archivo HTML**. `CONSTRUIR.bat` pega los archivos uno detrás de otro en el orden que marca `herramientas/orden.txt`:
+Los archivos se juntan en el orden que marca `herramientas/orden.txt`. Hay dos formas:
+
+- `CONSTRUIR.bat` (o `npm run build`) crea **un solo archivo HTML**, `salida/hoyo2000.html`, que se abre sin servidor.
+- `npm run build` además crea `dist/`, la web que sirve el servidor: el código comprimido y en archivos aparte con una huella en el nombre (`juego.3fa9c1d2e4.js`), para que el navegador los guarde en caché y solo los vuelva a bajar cuando cambian.
+
+El orden es:
 
 1. `juego/html/01-cabecera.html`
 2. `juego/css/estilos.css`, dentro de `<style>`
@@ -58,20 +63,25 @@ Los archivos de `herramientas/trozos/` solo ponen las etiquetas `<style>` y `<sc
 
 - **`juego/html/02-pantallas.html`**: todos los botones, ventanas y pantallas. Cada botón tiene un `id`, por ejemplo `btnPlay`, y el código lo busca con `$('#btnPlay')`.
 - **`juego/css/estilos.css`**: los estilos. Las reglas para móvil están **al final del archivo** a propósito. Si una regla de móvil va antes que la normal, la normal la pisa y no se aplica.
-- **`servidor/src/index.js`**: el servidor. Dentro hay tres partes:
-  - `Room`: salas en línea;
-  - `Lobby`: lista de salas;
-  - `Community`: hoyos de la comunidad, carrera, cuentas, ranking, torneo y retos, guardados en SQLite.
-- **`web/functions/api/`**: hace que `hoyo2000.pages.dev/api/...` llegue al servidor. Así funciona aunque un cortafuegos bloquee otras direcciones. `_router.js` repite las rutas del servidor: **si añades una ruta en el servidor, añádela también aquí**.
-- **`web/public/`**: iconos, `manifest.webmanifest` y `sw.js`, que es lo que permite instalar el juego y jugar sin conexión.
+- **`servidor/src/`**: el servidor (Node.js). Sirve la web y la API desde el mismo dominio:
+  - `index.js`: arranca el servidor HTTP, los WebSocket y sirve la web ya construida (`dist/`);
+  - `api.js`: las rutas de `/api/...` (una sola lista: si añades una ruta, va aquí);
+  - `salas.js`: salas en línea (`Room`) y emparejamiento rápido (`quick`);
+  - `comunidad.js`: hoyos de la comunidad, carrera, cuentas, ranking, torneo y retos, guardados en SQLite;
+  - `estaticos.js`: entrega los archivos de la web comprimidos y con caché;
+  - `comun.js`: constantes compartidas.
+- **`juego/publico/`**: iconos, `manifest.webmanifest` y `sw.js` (instalar el juego y jugar sin conexión). Se copian tal cual a `dist/`.
+- **`herramientas/`**: `construir.mjs` (construye), `dev.mjs` (modo desarrollo), `comprobar.js` y `probar-servidor.mjs` (pruebas), `orden.txt` (orden de los archivos).
 
-## Probar con el servidor en tu ordenador (opcional)
+## Probar con el servidor en tu ordenador
 
-Si cambias algo del servidor y quieres probarlo sin tocar el de verdad (necesita Node.js):
+Con Node.js 22 o más nuevo:
 
 ```
-cd servidor
-npx wrangler@3 dev --port 8790 --local
+npm install
+npm run dev
 ```
 
-Después abre `salida/hoyo2000.html?api=http://localhost:8790/api` en el navegador. Con `?api=` el juego usa ese servidor en lugar del real.
+Abre http://localhost:8080. Cada vez que guardes un archivo de `juego/` el juego se reconstruye y la pestaña se recarga sola; si tocas `servidor/src/`, el servidor se reinicia. Los datos de prueba (cuentas, ranking…) se guardan en `servidor/datos-dev/`, separados de los de verdad.
+
+Para probar el multijugador abre dos pestañas con `http://localhost:8080/?sala=PRUEBA`.
