@@ -33,6 +33,7 @@ Abre http://localhost:8080. Es el juego completo con su propio servidor (multiju
 | `npm run build` | construye `dist/` (la web comprimida) y `salida/hoyo2000.html` |
 | `npm start` | arranca el servidor de verdad con lo que haya en `dist/` |
 | `npm run check` | comprueba el código, que los hoyos no cambian y prueba el servidor |
+| `node herramientas/prueba-carga.mjs` | prueba de carga: simula cientos de jugadores contra un servidor temporal |
 
 ## Cómo está organizado
 
