@@ -285,7 +285,23 @@
       s.surface = c.type;
       if (c.type === 'water') return 'agua';
       if (c.type === 'pit') { const px = c.i + 0.5 - s.x, pz = c.j + 0.5 - s.z; if (px * px + pz * pz < 0.33 * 0.33) return 'agua'; }
-      if (c.type === 'traps') { const sp = Math.hypot(s.vx, s.vz); for (const o of TRAP_OFFS) { const px = c.i + 0.5 + o[0] - s.x, pz = c.j + 0.5 + o[1] - s.z; if (px * px + pz * pz < 0.105 * 0.105 && sp < 4.5) return 'trampa'; } }
+      if (c.type === 'traps') {
+        // Agujeros trampa: despacio, la bola se cae. Rápido, pasa por encima, pero el borde del agujero la frena
+        // (más cuanto más centrada pase) y da un saltito. Cada agujero frena una sola vez por pasada.
+        const sp = Math.hypot(s.vx, s.vz);
+        for (let k = 0; k < TRAP_OFFS.length; k++) {
+          const o = TRAP_OFFS[k], px = c.i + 0.5 + o[0] - s.x, pz = c.j + 0.5 + o[1] - s.z, d2 = px * px + pz * pz;
+          if (d2 >= 0.105 * 0.105) continue;
+          if (sp < 4.5) return 'trampa';
+          const key = c.i * 7919 + c.j * 31 + k;
+          if (s.trapKey !== key) {
+            s.trapKey = key;
+            const centro = 1 - Math.sqrt(d2) / 0.105, kf = 0.88 - 0.14 * centro;      // entre un 12 % y un 26 % menos de velocidad
+            s.vx *= kf; s.vz *= kf; s.vy = 0.5 + 0.6 * centro; s.y += 0.01; s.air = true;
+            if (live) Snd.noise(0.06, 0.18, 500);
+          }
+        }
+      }
       const gr = gradAt(c), sloped = gr[0] !== 0 || gr[1] !== 0;
       if (sloped) { s.vx -= 9.8 * 0.72 * gr[0] * dt; s.vz -= 9.8 * 0.72 * gr[1] * dt; }
       const mu = sloped ? 0.9 : (FRICTION[c.type] || 2.7);
@@ -309,6 +325,7 @@
         if (dx * dx + dz * dz < (tp.tube ? 0.17 : 0.1)) { const sp2 = Math.max(1.6, Math.hypot(s.vx, s.vz)); s.x = tp.out.x + tp.out.dir[0] * 0.45; s.z = tp.out.z + tp.out.dir[1] * 0.45; s.y = tp.out.y + R; s.vx = tp.out.dir[0] * sp2; s.vz = tp.out.dir[1] * sp2; s.teleCd = 0.8; if (live) { Snd.tele(); popT = 1; msEv('tubes'); hs.tubes++; } }
       }
       if (c.type !== 'jump' && c.type !== 'spring') s.jumpCell = null;
+      if (c.type !== 'traps') s.trapKey = null;
     } else if (!onFloor && !inside) s.surface = 'air';
     s.teleCd -= dt;
     const ox = s.x, oz = s.z;

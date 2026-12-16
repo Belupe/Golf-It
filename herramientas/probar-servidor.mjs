@@ -62,6 +62,11 @@ try {
   a.mandar({ t: 'hello', name: 'Ana' }); b.mandar({ t: 'hello', name: 'Bea' });
   a.mandar({ t: 'start', holes: [5, 6] });
   ok((await b.espera('begin')).holes.join() === '5,6', 'el anfitrión empieza la partida');
+  // alguien entra con la partida empezada: espera al siguiente hoyo y no hace esperar a nadie
+  const cc = await abrir(); await cc.espera('welcome'); cc.mandar({ t: 'hello', name: 'Cris' });
+  let stc; do stc = await cc.espera('state'); while (!stc.players.some((p) => p.name === 'Cris'));
+  ok(stc.players.find((p) => p.name === 'Cris').waiting === true && stc.t0 > 0, 'quien entra a mitad de hoyo espera al siguiente');
+  cc.close(); await new Promise((r) => setTimeout(r, 300));
   a.mandar({ t: 'bump', to: idb, vx: 3, vz: -1 });
   const bump = await b.espera('bump');
   ok(bump.vx === 3 && bump.vz === -1 && bump.id === ida, 'el choque entre bolas llega al otro jugador');

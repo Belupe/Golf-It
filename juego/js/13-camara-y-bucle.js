@@ -179,6 +179,8 @@
     // antes, por debajo de 20 FPS todo iba a cámara lenta y en línea parecía que «no había física»
     const simDt = rawDt;
     simTime += simDt * spd;
+    // en línea, el tiempo del juego sigue el reloj común de la sala (si se separa mucho, salta; si poco, se acerca suave)
+    if (mode === 'online') { const st = net.sharedTime(); if (st != null) { const d = st - simTime; simTime += Math.abs(d) > 0.25 ? d : d * 0.25; } }
     if (renderMode === 'show') { updateShow(dt); renderer.render(show, showCam); return; }
     if (edv.grid) edv.grid.visible = edv.board.visible = edv.cursor.visible = renderMode === 'edit';
     if (renderMode === 'edit') { edFrame(dt); return; }

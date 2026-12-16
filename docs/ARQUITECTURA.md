@@ -90,7 +90,7 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 | `shot` | cliente → sala | golpe |
 | `holed` | cliente → sala | ha metido la bola |
 | `react` | cliente → sala | reacción `{e: 0..3, to?}`; la ve toda la sala |
-| `ping` / `pong` | cliente ↔ sala | latido cada 4 s: mide el ping y le dice a la sala que el jugador sigue ahí |
+| `ping` / `pong` | cliente ↔ sala | latido cada 4 s: mide el ping, le dice a la sala que el jugador sigue ahí y sincroniza el reloj (el `pong` lleva la hora del servidor) |
 | `st` | cliente → sala → todos (en el paquete `b`) | ping y FPS de cada jugador, para el marcador |
 | `bump` | cliente → sala → un jugador | mi bola ha chocado con la de `to`: le llega `{id, vx, vz}` |
 | `chat`, `again` | | chat y revancha |
@@ -120,6 +120,9 @@ Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
 - **Atajos.** Saltar por encima de un muro y caer en otra parte del recorrido vale. Solo es «fuera» caer fuera del campo.
 - **Bordes de escalón.** Las casillas más altas de alrededor se tratan como cajas, así que en las esquinas la bola rebota en la dirección correcta.
 - **Encima de muros y bloques.** Si la bola acaba encima, cuenta como suelo: rueda con rozamiento y se puede parar ahí.
+- **Reloj común en línea.** `begin` y `state` llevan `t0`, la hora del servidor al empezar el hoyo. Cada cliente calcula la diferencia entre su reloj y el del servidor con el latido, y mueve las puertas, aspas, péndulos, molinos y plataformas con ese tiempo común (`net.sharedTime()`). Así todos las ven en la misma posición.
+- **Entrar a mitad de partida.** Quien entra con un hoyo empezado (también en las partidas públicas) lo ve como espectador y juega desde el siguiente. No hace esperar a nadie, y el hoyo que se pierde le cuenta como el peor resultado de ese hoyo + 1.
+- **Agujeros trampa.** Despacio, la bola se cae. Rápido, pasa por encima, pero el borde la frena entre un 12 % y un 26 % y da un saltito.
 - **Sala.** Un jugador que no manda nada en 20 s (móvil bloqueado, sin red) no hace esperar a los demás para acabar el hoyo.
 
 ## Física: piezas que se mueven

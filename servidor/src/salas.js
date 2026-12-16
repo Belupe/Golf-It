@@ -25,7 +25,8 @@ setInterval(() => {
 let salaPublica = null;
 export function quick() {
   const r = salaPublica && salas.get(salaPublica);
-  if (r && r.phase === 'lobby' && r.socks.size < MAX_PLAYERS && Date.now() - r.created < 10 * 60 * 1000) return { room: salaPublica, public: true };
+  // sala pública con hueco: en el vestíbulo, o ya jugando (quien entra espera y juega desde el siguiente hoyo)
+  if (r && r.phase !== 'end' && r.socks.size < MAX_PLAYERS && Date.now() - r.created < 30 * 60 * 1000 && (r.phase === 'lobby' || r.idx + 1 < r.holes.length)) return { room: salaPublica, public: true };
   do salaPublica = 'P' + code(); while (salas.has(salaPublica));
   const nueva = getRoom(salaPublica); nueva.public = true;
   return { room: salaPublica, public: true };
@@ -59,13 +60,16 @@ export class Room {
   // un jugador entra con su WebSocket (librería «ws»)
   join(ws) {
     this.touched = Date.now();
-    if (this.socks.size >= MAX_PLAYERS || (this.phase !== 'lobby' && this.public)) {
-      this.send(ws, { t: 'error', msg: this.socks.size >= MAX_PLAYERS ? 'La sala está llena' : 'La partida ya ha empezado' });
+    if (this.socks.size >= MAX_PLAYERS) {
+      this.send(ws, { t: 'error', msg: 'La sala está llena' });
       ws.close(1000, 'full');
       return;
     }
     const id = 'p' + (this.nextId++);
     const p = { id, name: 'Jugador', cos: {}, scores: [], done: false, strokes: 0, seen: Date.now() };
+    // si la partida ya está en marcha, espera (viendo a los demás) y juega desde el siguiente hoyo:
+    // así no hace esperar a nadie en el hoyo actual
+    if (this.phase === 'playing') { p.waiting = true; p.done = true; }
     this.socks.set(id, { ws, p });
     if (!this.hostId) this.hostId = id;
     // límite de mensajes por segundo para que nadie pueda inundar la sala
@@ -86,7 +90,8 @@ export class Room {
   broadcast(o, exceptId) { const m = JSON.stringify(o); for (const [id, s] of this.socks) if (id !== exceptId) { try { s.ws.send(m); } catch (e) { } } }
   stateMsg() {
     return { t: 'state', room: this.room, public: this.public, phase: this.phase, host: this.hostId, holes: this.holes, idx: this.idx,
-      players: this.players().map(p => ({ id: p.id, name: p.name, cos: p.cos, scores: p.scores, done: p.done, strokes: p.strokes })),
+      players: this.players().map(p => ({ id: p.id, name: p.name, cos: p.cos, scores: p.scores, done: p.done, strokes: p.strokes, waiting: !!p.waiting })),
+      t0: this.holeT0 || 0, now: Date.now(),
       deadline: this.holeDeadline ? this.holeDeadline - Date.now() : 0, autoStart: this.autoStartAt ? this.autoStartAt - Date.now() : 0 };
   }
   leave(id) {
@@ -138,7 +143,7 @@ export class Room {
         this.broadcast({ t: 'shot', id, strokes: p.strokes }, id);
         break;
       case 'holed':
-        if (this.phase !== 'playing' || p.done) return;
+        if (this.phase !== 'playing' || p.done || p.waiting) return;
         p.done = true; p.strokes = Math.max(1, Math.min(20, m.strokes | 0));
         p.scores[this.idx] = p.strokes;
         if (!this.holeDeadline) { this.holeDeadline = Date.now() + 45000; this.schedule(); }
@@ -148,7 +153,7 @@ export class Room {
         break;
       case 'ping':
         // latido del cliente (cada pocos segundos): sirve para medir el ping y saber que sigue ahí
-        this.send(s.ws, { t: 'pong', c: +m.c || 0 });
+        this.send(s.ws, { t: 'pong', c: +m.c || 0, w: +m.w || 0, s: Date.now() });
         break;
       case 'st': {
         // ping y FPS de cada jugador, para el marcador (Tab)
@@ -168,7 +173,7 @@ export class Room {
         this.broadcast({ t: 'chat', id, name: p.name, text: String(m.text || '').slice(0, 80) });
         break;
       case 'again':
-        if (id === this.hostId && this.phase === 'end') { this.phase = 'lobby'; for (const pl of this.players()) { pl.scores = []; pl.done = false; pl.strokes = 0; } this.broadcast(this.stateMsg()); }
+        if (id === this.hostId && this.phase === 'end') { this.phase = 'lobby'; for (const pl of this.players()) { pl.scores = []; pl.done = false; pl.strokes = 0; pl.waiting = false; } this.broadcast(this.stateMsg()); }
         break;
     }
   }
@@ -177,19 +182,22 @@ export class Room {
     let list = Array.isArray(holes) ? holes.map(h => h | 0).filter(h => h >= 1 && h <= TOTAL_HOLES).slice(0, 18) : [];
     if (!list.length) { const s = 1 + Math.floor(Math.random() * 900); list = [s, s + 1, s + 2]; }
     this.holes = list; this.idx = 0; this.phase = 'playing'; this.autoStartAt = 0; this.holeDeadline = 0;
-    for (const p of this.players()) { p.scores = []; p.done = false; p.strokes = 0; }
-    this.broadcast({ t: 'begin', holes: this.holes, idx: 0 });
+    for (const p of this.players()) { p.scores = []; p.done = false; p.strokes = 0; p.waiting = false; }
+    this.holeT0 = Date.now();
+    this.broadcast({ t: 'begin', holes: this.holes, idx: 0, t0: this.holeT0 });
     this.broadcast(this.stateMsg());
     this.schedule();
   }
   checkHoleEnd() {
     if (this.phase !== 'playing') return;
     const ps = this.players(), now = Date.now();
-    if (ps.length && ps.every(p => p.done || now - p.seen > AUSENTE_MS) && ps.some(p => p.done)) this.endHole();
+    if (ps.length && ps.every(p => p.done || now - p.seen > AUSENTE_MS) && ps.some(p => p.done && !p.waiting)) this.endHole();
   }
   endHole() {
     // los que no han terminado: golpes actuales + 2 (máx. 12)
     for (const p of this.players()) if (!p.done) { p.scores[this.idx] = Math.min(12, (p.strokes || 0) + 2); p.done = true; }
+    const peor = Math.max(1, ...this.players().filter(p => !p.waiting).map(p => p.scores[this.idx] || 0));
+    for (const p of this.players()) if (p.waiting) for (let i = 0; i <= this.idx; i++) if (p.scores[i] == null) p.scores[i] = Math.min(12, peor + 1);
     this.holeDeadline = 0;
     this.broadcast({ t: 'holeEnd', idx: this.idx, players: this.players().map(p => ({ id: p.id, name: p.name, scores: p.scores })) });
     if (this.idx + 1 >= this.holes.length) {
@@ -212,8 +220,9 @@ export class Room {
       if (this.phase === 'playing' && !this.nextAt) this.checkHoleEnd();
       if (this.phase === 'playing' && this.nextAt && now >= this.nextAt) {
         this.nextAt = 0; this.idx++;
-        for (const p of this.players()) { p.done = false; p.strokes = 0; }
-        this.broadcast({ t: 'begin', holes: this.holes, idx: this.idx });
+        for (const p of this.players()) { p.done = false; p.strokes = 0; p.waiting = false; }
+        this.holeT0 = Date.now();
+        this.broadcast({ t: 'begin', holes: this.holes, idx: this.idx, t0: this.holeT0 });
         this.broadcast(this.stateMsg());
       }
       if (!this.autoStartAt && !this.holeDeadline && !this.nextAt && this.phase !== 'playing') { clearInterval(this.timer); this.timer = null; }

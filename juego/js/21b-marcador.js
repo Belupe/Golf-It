@@ -26,7 +26,7 @@
         const me = p.id === net.id, g = ghosts.get(p.id);
         const done = me ? !!net.sentHoled : !!(g ? g.done : p.done);
         const live = me ? strokes : (g && g.strokes != null ? g.strokes : p.strokes || 0);
-        return { name: p.name, me, scores: (p.scores || []).slice(), live, done, ping: me ? net.ping : (g && g.ping), fps: me ? fpsNow() : (g && g.fps) };
+        return { name: p.name + (p.waiting ? ' ⏳' : ''), me, scores: (p.scores || []).slice(), live: p.waiting ? 0 : live, done: done && !p.waiting, ping: me ? net.ping : (g && g.ping), fps: me ? fpsNow() : (g && g.fps) };
       });
       const quedan = net.st.deadline > 0 && net.stAt ? Math.max(0, Math.ceil((net.st.deadline - (performance.now() - net.stAt)) / 1000)) : 0;
       return { holes, idx, players, online: true, quedan };
