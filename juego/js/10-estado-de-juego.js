@@ -190,6 +190,7 @@
     }
     propGroups = [];
     if (theme.env !== 'ocean') for (const p of c.props) { const pg = buildProp(p); propGroups.push(pg); courseGroup.add(pg); }
+    dyn.amb = buildAmbience(c); courseGroup.add(dyn.amb.grp); if (dyn.amb.parts) track(dyn.amb.parts.geometry), track(dyn.amb.parts.material);
     scene.add(courseGroup);
 
     if (!aimMesh) {
@@ -215,7 +216,7 @@
   }
   function resetBall() {
     ball.x = course.start.x; ball.z = course.start.z; ball.y = course.start.y + R;
-    ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.teleCd = 0; ball.jumpCell = null; ball.movingTime = 0; ball.inHole = false; ball.ridePlat = null; ball.onPlat = null; ball.respawning = false; respTok++; ball.escaped = false; ball.vyr = 0; ball.loop = null;
+    ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.teleCd = 0; ball.jumpCell = null; ball.movingTime = 0; ball.inHole = false; ball.ridePlat = null; ball.onPlat = null; ball.respawning = false; respTok++; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.loopNo = 0;
     ball.safe = { x: ball.x, y: ball.y, z: ball.z };
     if (player) { player.root.position.set(ball.x, ball.y, ball.z); player.root.scale.setScalar(R); player.root.visible = true; }
     aim.dirty = true;

@@ -90,9 +90,11 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 | `shot` | cliente → sala | golpe |
 | `holed` | cliente → sala | ha metido la bola |
 | `react` | cliente → sala | reacción `{e: 0..3, to?}`; la ve toda la sala |
+| `ping` / `pong` | cliente ↔ sala | latido cada 4 s: mide el ping y le dice a la sala que el jugador sigue ahí |
+| `st` | cliente → sala → todos (en el paquete `b`) | ping y FPS de cada jugador, para el marcador |
 | `bump` | cliente → sala → un jugador | mi bola ha chocado con la de `to`: le llega `{id, vx, vz}` |
 | `chat`, `again` | | chat y revancha |
-| `welcome` | sala → cliente | tu `id` en la sala |
+| `welcome` | sala → cliente | tu `id` en la sala y `v`, la versión de la web; si no coincide con la del juego, la página se recarga sola y vuelve a la sala |
 | `b` | sala → clientes | paquete con las últimas `pos` y `aim` de cada jugador, 20 veces por segundo (el juego ignora las suyas) |
 | `state` | sala → clientes | estado completo de la sala (jugadores, fase) |
 | `begin`, `end`, `left`, `error` | sala → clientes | empieza un hoyo, acaba la partida, alguien se va, error |
@@ -110,6 +112,15 @@ Todo lo del servidor está en `servidor/src/` (Node.js 22, sin frameworks; solo 
 Variables de entorno: `PORT` (8080), `DATA_DIR` (carpeta de la base de datos), `STATIC_DIR` (la web construida, `dist/`).
 
 Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
+
+## Física: estabilidad y atajos
+
+- **Paso fijo de 1/120 s y tiempo real.** La física avanza siempre al ritmo del reloj, aunque el dispositivo vaya a pocos FPS (hasta 32 pasos por fotograma). Antes, por debajo de 20 FPS todo iba a cámara lenta.
+- **Subpasos.** Si la bola va muy rápida, cada paso se parte en trozos de como mucho 4 cm (`physStep`), para que no atraviese paredes ni esquinas.
+- **Atajos.** Saltar por encima de un muro y caer en otra parte del recorrido vale. Solo es «fuera» caer fuera del campo.
+- **Bordes de escalón.** Las casillas más altas de alrededor se tratan como cajas, así que en las esquinas la bola rebota en la dirección correcta.
+- **Encima de muros y bloques.** Si la bola acaba encima, cuenta como suelo: rueda con rozamiento y se puede parar ahí.
+- **Sala.** Un jugador que no manda nada en 20 s (móvil bloqueado, sin red) no hace esperar a los demás para acabar el hoyo.
 
 ## Física: piezas que se mueven
 

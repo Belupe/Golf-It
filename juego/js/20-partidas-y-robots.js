@@ -211,7 +211,7 @@
     $('#lhS').onchange = (e) => { $('#lhPickRow').style.display = e.target.value === 'pick' ? '' : 'none'; };
   }
   function startMatch(players, holes, special) {
-    botStop(); match.special = special || null; match.gen = (match.gen || 0) + 1; match.players = players; match.holes = holes; match.idx = 0; match.turn = 0; mode = 'match'; matchPlayTurn(); }
+    botStop(); match.special = special || null; match.gen = (match.gen || 0) + 1; match.players = players; match.holes = holes; match.idx = 0; match.turn = 0; mode = 'match'; precalcPars(holes); matchPlayTurn(); }
   function matchPlayTurn() {
     const p = match.players[match.turn], n = match.holes[match.idx];
     const c = careerHole(n);

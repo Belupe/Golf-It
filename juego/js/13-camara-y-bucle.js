@@ -46,6 +46,7 @@
     for (const o of dyn.doors) { const top = doorTop(o.b, simTime), h = Math.max(0.01, top - o.b.y0); o.m.scale.y = h; o.m.position.y = o.b.y0 + h / 2; }
     for (const o of dyn.spinners) o.grp.rotation.y = -spinnerAngle(o.s, simTime);
     updateCritters(simTime);
+    updateAmbience(dyn.amb, dt, simTime);
     for (const o of dyn.plats) { const off = platOff(o.p, simTime); o.grp.position.x = o.bx + (o.p.axis === 'x' ? off : 0); o.grp.position.z = o.bz + (o.p.axis === 'z' ? off : 0); }
     if (!ball.moving && ball.ridePlat && state === 'play') { const off = platOff(ball.ridePlat, simTime); if (ball.ridePlat.axis === 'x') ball.x = ball.rideBase + off; else ball.z = ball.rideBase + off; }
     for (const f of dyn.flags) {
@@ -152,6 +153,9 @@
   }
 
   let last = performance.now(), acc = 0; const FIXED = 1 / 120;
+  // FPS medidos (media de los últimos segundos), para el marcador
+  const fpsM = { t: 0, n: 0, v: 60 };
+  function fpsNow() { return Math.round(fpsM.v); }
   // Resolución adaptativa: si el dispositivo no llega a ~45 fps durante unos segundos, se baja la resolución
   // de render un poco (sin tocar los ajustes del jugador). Así los móviles flojos no van a tirones.
   const perf = { t: 0, n: 0, slow: 0, scale: 1 };
@@ -168,19 +172,24 @@
   function frame(now) {
     requestAnimationFrame(frame);
     const rawDt = Math.min(0.25, (now - last) / 1000); const dt = Math.min(0.05, rawDt); last = now;
+    if (rawDt > 0 && rawDt < 0.25) { fpsM.t += rawDt; fpsM.n++; if (fpsM.t >= 1) { fpsM.v = fpsM.v * 0.5 + (fpsM.n / fpsM.t) * 0.5; fpsM.t = 0; fpsM.n = 0; } }
     if (state === 'play' || state === 'spectate') adaptRes(rawDt);
     const spd = botDrv.on && mode === 'match' ? botDrv.fast : 1;
-    simTime += dt * spd;
+    // el tiempo del juego (física, piezas que se mueven) sigue al reloj real aunque el dispositivo vaya a pocos FPS;
+    // antes, por debajo de 20 FPS todo iba a cámara lenta y en línea parecía que «no había física»
+    const simDt = rawDt;
+    simTime += simDt * spd;
     if (renderMode === 'show') { updateShow(dt); renderer.render(show, showCam); return; }
     if (edv.grid) edv.grid.visible = edv.board.visible = edv.cursor.visible = renderMode === 'edit';
     if (renderMode === 'edit') { edFrame(dt); return; }
     if (!course) return;
     botDrive(dt);
     if (state === 'play') {
-      acc += dt * spd; let n = 0;
-      if (isPaused()) { acc = 0; if (ball.tBase != null) ball.tBase += dt; if (auto.pend) auto.pend.t += dt; }
-      while (acc >= FIXED && n < 12 * spd) { physStep(FIXED); acc -= FIXED; n++; if (state !== 'play') break; }
-      if (n >= 12 * spd) acc = 0;
+      acc += simDt * spd; let n = 0;
+      if (isPaused()) { acc = 0; if (ball.tBase != null) ball.tBase += simDt; if (auto.pend) auto.pend.t += simDt; }
+      const maxN = 32 * spd;     // hasta 0,27 s de física por fotograma (cada paso cuesta muy poco)
+      while (acc >= FIXED && n < maxN) { physStep(FIXED); acc -= FIXED; n++; if (state !== 'play') break; }
+      if (n >= maxN) acc = 0;
       updateKeyboard(rawDt);
     }
     if (mode === 'online' && (state === 'play' || state === 'holed')) { net.tickPos(dt); net.tickAim(dt); }

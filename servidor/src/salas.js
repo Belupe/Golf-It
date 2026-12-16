@@ -4,6 +4,9 @@ import { MAX_PLAYERS, TOTAL_HOLES, code } from './comun.js';
 
 const salas = new Map();   // código -> Room
 const FLUSH_MS = 50;       // cada cuánto manda la sala las posiciones juntas (20 veces por segundo)
+const AUSENTE_MS = +process.env.HOYO_AUSENTE_MS || 20000;  // un jugador que no manda nada en este tiempo (móvil bloqueado, sin red) no hace esperar a los demás
+let BUILD = '';            // versión de la web que sirve el servidor (dist/version.json)
+export function setBuild(v) { BUILD = v || ''; }
 
 export function getRoom(nombre) {
   let r = salas.get(nombre);
@@ -62,7 +65,7 @@ export class Room {
       return;
     }
     const id = 'p' + (this.nextId++);
-    const p = { id, name: 'Jugador', cos: {}, scores: [], done: false, strokes: 0 };
+    const p = { id, name: 'Jugador', cos: {}, scores: [], done: false, strokes: 0, seen: Date.now() };
     this.socks.set(id, { ws, p });
     if (!this.hostId) this.hostId = id;
     // límite de mensajes por segundo para que nadie pueda inundar la sala
@@ -71,12 +74,12 @@ export class Room {
       if (isBinary) return;
       const now = Date.now(); if (now - t0 >= 1000) { t0 = now; cupo = 60; }
       if (--cupo < 0) return;
-      this.touched = now;
+      this.touched = now; p.seen = now;
       this.onMsg(id, data.toString());
     });
     const bye = () => this.leave(id);
     ws.on('close', bye); ws.on('error', bye);
-    this.send(ws, { t: 'welcome', id });
+    this.send(ws, { t: 'welcome', id, v: BUILD });
   }
   players() { return [...this.socks.values()].map(s => s.p); }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch (e) { } }
@@ -143,6 +146,16 @@ export class Room {
         this.checkHoleEnd();
         this.broadcast(this.stateMsg());
         break;
+      case 'ping':
+        // latido del cliente (cada pocos segundos): sirve para medir el ping y saber que sigue ahí
+        this.send(s.ws, { t: 'pong', c: +m.c || 0 });
+        break;
+      case 'st': {
+        // ping y FPS de cada jugador, para el marcador (Tab)
+        const n = (v, a, b) => Math.max(a, Math.min(b, Math.round(+v || 0)));
+        this.relay({ t: 'st', id, f: n(m.f, 0, 999), p: n(m.p, 0, 9999) });
+        break;
+      }
       case 'bump': {
         // mi bola ha chocado con la de otro jugador: solo se lo decimos a él
         const to = this.socks.get(String(m.to || '')); if (!to || to === s || this.phase !== 'playing') break;
@@ -167,11 +180,12 @@ export class Room {
     for (const p of this.players()) { p.scores = []; p.done = false; p.strokes = 0; }
     this.broadcast({ t: 'begin', holes: this.holes, idx: 0 });
     this.broadcast(this.stateMsg());
+    this.schedule();
   }
   checkHoleEnd() {
     if (this.phase !== 'playing') return;
-    const ps = this.players();
-    if (ps.length && ps.every(p => p.done)) this.endHole();
+    const ps = this.players(), now = Date.now();
+    if (ps.length && ps.every(p => p.done || now - p.seen > AUSENTE_MS) && ps.some(p => p.done)) this.endHole();
   }
   endHole() {
     // los que no han terminado: golpes actuales + 2 (máx. 12)
@@ -195,13 +209,14 @@ export class Room {
         if (this.socks.size >= 1) this.startGame(null);
       }
       if (this.phase === 'playing' && this.holeDeadline && now >= this.holeDeadline) this.endHole();
+      if (this.phase === 'playing' && !this.nextAt) this.checkHoleEnd();
       if (this.phase === 'playing' && this.nextAt && now >= this.nextAt) {
         this.nextAt = 0; this.idx++;
         for (const p of this.players()) { p.done = false; p.strokes = 0; }
         this.broadcast({ t: 'begin', holes: this.holes, idx: this.idx });
         this.broadcast(this.stateMsg());
       }
-      if (!this.autoStartAt && !this.holeDeadline && !this.nextAt) { clearInterval(this.timer); this.timer = null; }
+      if (!this.autoStartAt && !this.holeDeadline && !this.nextAt && this.phase !== 'playing') { clearInterval(this.timer); this.timer = null; }
     }, 500);
   }
 }

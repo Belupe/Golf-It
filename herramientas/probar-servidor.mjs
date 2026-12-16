@@ -12,12 +12,12 @@ const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WebSocket = createRequire(join(RAIZ, 'servidor/package.json'))('ws');
 const PORT = 20000 + Math.floor(Math.random() * 20000), BASE = `http://localhost:${PORT}/api`;
 const datos = mkdtempSync(join(tmpdir(), 'h2k-'));
-const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(RAIZ, 'servidor/src/index.js')], { env: { ...process.env, PORT, DATA_DIR: datos }, stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(RAIZ, 'servidor/src/index.js')], { env: { ...process.env, PORT, DATA_DIR: datos, HOYO_AUSENTE_MS: '1500' }, stdio: ['ignore', 'pipe', 'inherit'] });
 let fallos = 0;
 const ok = (c, m) => { if (c) console.log('✔ ' + m); else { console.error('✘ ' + m); fallos++; } };
 const post = async (p, b) => { const r = await fetch(BASE + p, { method: 'POST', body: JSON.stringify(b) }); return { st: r.status, j: await r.json().catch(() => null) }; };
 const fin = (code) => { srv.kill('SIGTERM'); rmSync(datos, { recursive: true, force: true }); process.exit(code); };
-setTimeout(() => { console.error('✘ El servidor no ha respondido a tiempo'); fin(1); }, 20000).unref();
+setTimeout(() => { console.error('✘ El servidor no ha respondido a tiempo'); fin(1); }, 30000).unref();
 
 await new Promise((res) => srv.stdout.on('data', (d) => { if (String(d).includes('escuchando')) res(); }));
 try {
@@ -65,9 +65,16 @@ try {
   a.mandar({ t: 'bump', to: idb, vx: 3, vz: -1 });
   const bump = await b.espera('bump');
   ok(bump.vx === 3 && bump.vz === -1 && bump.id === ida, 'el choque entre bolas llega al otro jugador');
+  a.mandar({ t: 'ping', c: 123 });
+  ok((await a.espera('pong')).c === 123, 'el latido (ping) responde');
   a.mandar({ t: 'holed', strokes: 2 }); b.mandar({ t: 'holed', strokes: 4 });
   const he = await a.espera('holeEnd');
   ok(he.players.find((p) => p.id === idb).scores[0] === 4, 'acaba el hoyo con las puntuaciones');
+  // un jugador que deja de responder (móvil bloqueado, sin red) no hace esperar a los demás
+  let bg; do bg = await a.espera('begin'); while (bg.idx !== 1);
+  a.mandar({ t: 'holed', strokes: 3 });
+  const t0 = Date.now(), fin = await a.espera('holeEnd');
+  ok(Date.now() - t0 < 6000 && fin.players.find((p) => p.id === idb).scores[1] >= 2, 'un jugador ausente no hace esperar al resto');
   a.close(); b.close();
   // web
   const web = await fetch(`http://localhost:${PORT}/`);

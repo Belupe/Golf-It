@@ -39,6 +39,7 @@ Los archivos de `herramientas/trozos/` solo ponen las etiquetas `<style>` y `<sc
 | `06-sonido.js` | Sonidos y música, generados con código. | cambiar sonidos |
 | `07-graficos.js` | Render, texturas del suelo, agua y piezas 3D. | el aspecto del campo |
 | `08-bola-y-cosmeticos.js` | La bola y cómo se dibujan los gorros, caras, estelas y pinturas. | el aspecto de la bola o los objetos |
+| `09b-ambiente.js` | El elemento grande de fondo de cada ambiente (molino, barco pirata, castillo…) y las partículas (nieve, luciérnagas, pétalos…). | el ambiente de cada mundo |
 | `08b-accesorios.js` | Accesorios (gafas, bigote, bufanda…): lista con precios y sus modelos 3D. Solo estética. | añadir accesorios |
 | `09-decoracion.js` | Árboles, rocas y adornos alrededor de cada hoyo. | la decoración |
 | `10-estado-de-juego.js` | Construye el hoyo en 3D y guarda el estado de la partida. Al final, los modelos del looping, el péndulo y el molino (`buildCritter`). | el aspecto de esas máquinas |

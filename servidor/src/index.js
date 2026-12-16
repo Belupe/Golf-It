@@ -8,7 +8,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Community, abrirBaseDeDatos } from './comunidad.js';
-import { getRoom, salasAbiertas } from './salas.js';
+import { getRoom, salasAbiertas, setBuild } from './salas.js';
+import { readFileSync } from 'node:fs';
 import { crearApi } from './api.js';
 import { cargarEstaticos, servirEstatico } from './estaticos.js';
 
@@ -21,6 +22,9 @@ const MAX_BODY = 1024 * 1024;
 const sql = abrirBaseDeDatos(process.env.DB_FILE || join(DATA_DIR, 'hoyo2000.sqlite'));
 const api = crearApi(new Community(sql));
 let estaticos = cargarEstaticos(STATIC_DIR);
+// versión de la web (la escribe herramientas/construir.mjs). Los jugadores con otra versión recargan la página.
+const leerVersion = () => { try { return JSON.parse(readFileSync(join(STATIC_DIR, 'version.json'), 'utf8')).build || ''; } catch (e) { return ''; } };
+let BUILD = leerVersion(); setBuild(BUILD);
 console.log(`Web: ${estaticos.size} archivos de ${STATIC_DIR}`);
 
 // detrás de Cloudflare o de un proxy, la IP real viene en una cabecera
@@ -35,7 +39,8 @@ async function leerCuerpo(req) {
 const server = http.createServer(async (req, res) => {
   try {
     const path = req.url.split('?')[0];
-    if (path === '/healthz') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, salas: salasAbiertas() })); return; }
+    if (path === '/healthz') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, salas: salasAbiertas(), version: BUILD })); return; }
+    if (path === '/api/version') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify({ build: BUILD })); return; }
     if (DEV && path === '/__recarga') { res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' }); res.write(': hola\n\n'); oyentes.add(res); req.on('close', () => oyentes.delete(res)); return; }
     if (!path.startsWith('/api')) return servirEstatico(estaticos, req, res);
     const body = req.method === 'POST' || req.method === 'PUT' ? await leerCuerpo(req) : undefined;
@@ -63,12 +68,12 @@ server.on('upgrade', (req, socket, head) => {
   });
 });
 // cierra las conexiones muertas (móvil que pierde la cobertura, pestaña cerrada de golpe…)
-setInterval(() => { for (const ws of wss.clients) { if (!ws.vivo) { ws.terminate(); continue; } ws.vivo = false; try { ws.ping(); } catch (e) { } } }, 30000).unref();
+setInterval(() => { for (const ws of wss.clients) { if (!ws.vivo) { ws.terminate(); continue; } ws.vivo = false; try { ws.ping(); } catch (e) { } } }, 10000).unref();
 
 // Modo desarrollo (npm run dev): herramientas/dev.mjs reconstruye la web y avisa con la señal SIGUSR2;
 // el servidor la vuelve a leer y recarga las pestañas abiertas.
 const DEV = process.env.HOYO_DEV === '1', oyentes = new Set();
-if (DEV) process.on('SIGUSR2', () => { estaticos = cargarEstaticos(STATIC_DIR); for (const r of oyentes) r.write('data: recarga\n\n'); });
+if (DEV) process.on('SIGUSR2', () => { estaticos = cargarEstaticos(STATIC_DIR); BUILD = leerVersion(); setBuild(BUILD); for (const r of oyentes) r.write('data: recarga\n\n'); });
 
 server.listen(PORT, () => console.log(`Hoyo 2000 escuchando en http://localhost:${PORT}`));
 

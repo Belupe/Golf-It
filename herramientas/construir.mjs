@@ -30,6 +30,9 @@ export async function construir({ dev = false, recarga = '' } = {}) {
   const css = de('juego/css/').map(leer).join('\n');
   const three = de('juego/librerias/').map(leer).join('\n');
   let js = de('juego/js/').map(leer).join('');
+  // versión de esta construcción: el servidor la manda al entrar en una sala y, si no coincide, el juego se recarga solo
+  const build = huella(js + css + three);
+  js = js.replace("'__BUILD__'", JSON.stringify(build));
   if (!dev) {
     const { transform } = await import('esbuild');
     js = (await transform(js, { minify: true, target: 'es2019', legalComments: 'none', charset: 'utf8' })).code;
@@ -48,6 +51,7 @@ export async function construir({ dev = false, recarga = '' } = {}) {
     (recarga ? `<script>${recarga}</script>\n` : '') +
     html('03-final.html');
   writeFileSync(join(dist, 'index.html'), index);
+  writeFileSync(join(dist, 'version.json'), JSON.stringify({ build }));
   for (const f of readdirSync(join(RAIZ, 'juego/publico'))) copyFileSync(join(RAIZ, 'juego/publico', f), join(dist, f));
 
   // 3) versiones comprimidas (el servidor manda la que acepte el navegador)

@@ -19,6 +19,7 @@ juego/js/07-graficos.js
 juego/js/08-bola-y-cosmeticos.js
 juego/js/08b-accesorios.js
 juego/js/09-decoracion.js
+juego/js/09b-ambiente.js
 juego/js/10-estado-de-juego.js
 juego/js/11-fisica.js
 juego/js/12-golpes-y-eventos.js

@@ -18,7 +18,12 @@
       s.vx += jj * dx; s.vy += jj * dy; s.vz += jj * dz;
       if (-vn > 0.5) { s.vx *= 0.97; s.vz *= 0.97; if (live && dy < 0.5) { Snd.wall(-vn); hs.walls++; hs.strokeWall = true; } }
     }
-    if (dy > 0.7) s.air = true;
+    if (dy > 0.7) {
+      // la bola está ENCIMA (muro, caja, bloque): es como suelo. Rueda con rozamiento y se puede parar ahí.
+      s.air = false; if (s.vy < 0) s.vy = 0; s.onTop = true;
+      const sp = Math.hypot(s.vx, s.vz), dec = 2.7 / 120;
+      if (sp > 0) { if (dec >= sp) s.vx = s.vz = 0; else { const k = (sp - dec) / sp; s.vx *= k; s.vz *= k; } }
+    }
     return true;
   }
   function collideCyl(s, x, z, r, y, e, kick) {
@@ -123,7 +128,7 @@
   // por la gravedad y vuelve a bajar, sin cambiar de carril.
   // - Si llega arriba sin velocidad suficiente (la pista deja de sujetarla), se suelta y cae.
   // - Si se para antes de la mitad, vuelve hacia atrás por donde entró.
-  const LOOP_G = 9.8 * 0.72;          // la misma gravedad que en las rampas
+  const LOOP_G = 9.8 * 0.5;           // menos que en las rampas: con un golpe decente (~60 %) se da la vuelta
   // la pista del looping es un carril más estrecho que el camino y se desplaza de lado mientras da la vuelta
   // (entra por un lado y sale por el otro, como los de verdad). loopLane() da su ancho y cuánto se desplaza.
   function loopLane(cr) { const W = cr.W || 1, lane = Math.min(1, 0.45 + 0.25 * W); return { lane, shift: Math.max(0.3, W - lane - 0.1) }; }
@@ -131,7 +136,7 @@
   function loopLaneC(cr, u) { const L = loopLane(cr); return -L.shift / 2 + L.shift * u; }
   function loopStep(s, dt) {
     const L = s.loop, cr = L.cr, fx = cr.fx * L.dir, fz = cr.fz * L.dir;
-    L.v -= (LOOP_G * Math.sin(L.th) + 0.5 * Math.sign(L.v)) * dt;     // gravedad a lo largo de la pista + rozamiento
+    L.v -= (LOOP_G * Math.sin(L.th) + 0.3 * Math.sign(L.v)) * dt;     // gravedad a lo largo de la pista + rozamiento
     L.th += L.v / cr.r * dt;
     // la bola se va metiendo en el carril al empezar a subir y sigue el desplazamiento lateral de la pista
     const th = L.th, u = L.dir > 0 ? th / (2 * Math.PI) : 1 - th / (2 * Math.PI), k = Math.min(1, th / 0.8), kk = k * k * (3 - 2 * k);
@@ -145,14 +150,19 @@
       const ex = -cr.fz * L.lat, ez = cr.fx * L.lat;
       s.loop = null; s.air = false; s.vy = 0; s.y = cr.y + R;
       s.x = cr.x + ex + fx * (fwd ? 0.03 : -0.03); s.z = cr.z + ez + fz * (fwd ? 0.03 : -0.03);
-      s.vx = fx * sp * (fwd ? 1 : -1); s.vz = fz * sp * (fwd ? 1 : -1);
+      // si no ha llegado arriba, baja por donde ha entrado pero frenada (no sale disparada hacia atrás)
+      const ksp = fwd ? 1 : 0.55;
+      s.vx = fx * sp * ksp * (fwd ? 1 : -1); s.vz = fz * sp * ksp * (fwd ? 1 : -1);
+      s.loopNo = s.movingTime + 0.8;
       return null;
     }
     const vh = L.v * Math.cos(th), vy = L.v * Math.sin(th);
     s.x = cr.x + ox + fx * cr.r * Math.sin(th); s.z = cr.z + oz + fz * cr.r * Math.sin(th); s.y = cr.y + R + cr.r * (1 - Math.cos(th));
     s.vx = fx * vh; s.vz = fz * vh; s.vy = vy;
     // ¿la pista todavía empuja la bola? (en la parte de arriba hace falta ir rápido)
-    if (L.v * L.v / cr.r + LOOP_G * Math.cos(th) < 0) { s.loop = null; s.air = true; }
+    // si no, se suelta y cae: pierde casi toda la velocidad de lado y no puede volver a engancharse enseguida
+    // (antes caía hacia atrás, volvía a cruzar el looping y entraba del revés: parecía que retrocedía pegada)
+    if (L.v * L.v / cr.r + LOOP_G * Math.cos(th) < 0) { s.loop = null; s.air = true; s.vx *= 0.4; s.vz *= 0.4; s.loopNo = s.movingTime + 1.5; }
     return null;
   }
   function checkLoopEntry(s, ox, oz) {
@@ -161,7 +171,8 @@
       if (cr.kind !== 'loop') continue;
       const a0 = (ox - cr.x) * cr.fx + (oz - cr.z) * cr.fz, a1 = (s.x - cr.x) * cr.fx + (s.z - cr.z) * cr.fz;
       const lat = (s.x - cr.x) * -cr.fz + (s.z - cr.z) * cr.fx, vf = s.vx * cr.fx + s.vz * cr.fz;
-      const dir = a0 < 0 && a1 >= 0 && vf > 0.3 ? 1 : (a0 > 0 && a1 <= 0 && vf < -0.3 ? -1 : 0);
+      // solo se entra hacia delante; justo después de salir o caer, tampoco
+      const dir = a0 < 0 && a1 >= 0 && vf > 0.3 && s.movingTime >= (s.loopNo || 0) ? 1 : 0;
       const half = (cr.W || 1) / 2 - R * 0.5;
       if (dir && Math.abs(lat) < half && Math.abs(s.y - (cr.y + R)) < 0.06) {
         s.loop = { cr, dir, lat, th: 0.0001, v: Math.abs(vf) }; s.x = cr.x - cr.fz * lat; s.z = cr.z + cr.fx * lat; s.air = true; s.jumpCell = null;
@@ -181,7 +192,7 @@
     for (const sp of course.spinners) collideSpinner(ball, sp, t, false);
     collideCritters(ball, t, false);
     if (Math.abs(ball.x - ox) < 1e-6 && Math.abs(ball.z - oz) < 1e-6) return false;
-    ball.vy = 0; ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null;
+    ball.vy = 0; ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.loopNo = 0;
     ball.ridePlat = null; aim.dragging = false;
     return true;
   }
@@ -235,12 +246,12 @@
     const g = ghosts.get(fromId); if (g) g.noHit = simTime + 0.25;      // que no vuelva a chocar con la misma bola enseguida
     if (ball.moving) { ball.vx += vx; ball.vz += vz; return; }
     ball.vx = vx; ball.vz = vz; ball.vy = 0;
-    ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.ridePlat = null;
+    ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.loopNo = 0; ball.ridePlat = null;
     aim.dragging = false;
     const p = net.st && net.st.players.find(x => x.id === fromId);
     toast('💥 ¡Te ha empujado ' + esc(p ? p.name : 'otro jugador') + '!', 1600);
   }
-  const _wb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 };
+  const _wb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 }, _sb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 };
   function integrate(s, dt, t, live) {
     if (s.loop) return loopStep(s, dt);
     let c = cellAt(s.x, s.z), pl = null;
@@ -262,12 +273,12 @@
         if (s.y < course.bounds.y0 - 1.2) return 'fuera';
       }
     }
-    // si la bola ha saltado por encima de un muro, se ha salido del recorrido aunque caiga en otra parte
-    if (s.escaped && c && s.y - R <= hf + 0.05) return 'fuera';
+    // Atajos: si la bola salta por encima de un muro y cae en otra parte del recorrido, vale (como en Golf It).
+    // Solo es «fuera» si cae fuera del campo (al vacío, al suelo de fuera o al agua).
     // salir despedido al final de una rampa si se sube muy rápido
     if (onFloor && c) {
       const g2 = gradAt(c), vyr = g2[0] * s.vx + g2[1] * s.vz;
-      if ((s.vyr || 0) > 1.1 && vyr < s.vyr - 0.7) { s.vy = s.vyr * 1.7; s.air = true; onFloor = false; s.y += 0.02; s.vyr = 0; }
+      if ((s.vyr || 0) > 1.1 && vyr < s.vyr - 0.7) { s.vy = Math.min(4.5, s.vyr * 1.35); s.air = true; onFloor = false; s.y += 0.02; s.vyr = 0; }
       else s.vyr = vyr;
     } else if (!onFloor) s.vyr = 0;
     if (onFloor && c) {
@@ -303,12 +314,19 @@
     const ox = s.x, oz = s.z;
     s.x += s.vx * dt; s.z += s.vz * dt;
     if (!s.air && checkLoopEntry(s, ox, oz)) { if (live) Snd.jump(); return null; }
-    // borde de un escalón más alto: choca contra la pared lateral en vez de subirse
+    // Borde de un escalón más alto: la casilla de al lado es como una caja contra la que la bola rebota.
+    // Se miran las 8 casillas vecinas, así las esquinas rebotan en la dirección buena (antes solo se deshacía
+    // el movimiento en x o en z y en las esquinas la bola hacía cosas raras o se quedaba enganchada).
     {
-      const nc = cellAt(s.x, s.z);
-      if (nc && nc !== c && heightAtPoint(nc, s.x, s.z) > s.y - R + 0.12) {
-        if (Math.floor(ox) !== Math.floor(s.x)) { s.x = ox; s.vx = -s.vx * 0.45; }
-        if (Math.floor(oz) !== Math.floor(s.z)) { s.z = oz; s.vz = -s.vz * 0.45; }
+      const ci = Math.floor(s.x), cj = Math.floor(s.z), pie = s.y - R + 0.12;
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
+        if (!di && !dj) continue;
+        const n = course.cells.get(ckey(ci + di, cj + dj)); if (!n || n === c) continue;
+        const px = clamp(s.x, n.i, n.i + 1), pz = clamp(s.z, n.j, n.j + 1);
+        if ((s.x - px) ** 2 + (s.z - pz) ** 2 >= R * R) continue;
+        const h = heightAtPoint(n, px, pz); if (h <= pie) continue;
+        _sb.x0 = n.i; _sb.x1 = n.i + 1; _sb.z0 = n.j; _sb.z1 = n.j + 1; _sb.y0 = h - 6; _sb.y1 = h;
+        collideBox(s, _sb, 0.45, null, live);
       }
     }
     // los muros son bajos: si la bola va volando por encima (salto, trampolín o rampa a toda velocidad), se sale
@@ -320,7 +338,6 @@
         _wb.x0 = w.x0; _wb.x1 = w.x1; _wb.z0 = w.z0; _wb.z1 = w.z1; _wb.y0 = w.y0; _wb.y1 = w.tA + (w.tB - w.tA) * clamp(t, 0, 1); wb = _wb;
       }
       collideBox(s, wb, 0.74, null, live);
-      if (!s.escaped && s.air && s.y - R > wb.y1 - 0.02 && s.x > wb.x0 - R && s.x < wb.x1 + R && s.z > wb.z0 - R && s.z < wb.z1 + R) s.escaped = true;
     }
     for (const b of course.blocks) {
       if (b.door) { const top = doorTop(b, t); if (top > b.door.base + 0.04) collideDoor(s, b, top, live); }
@@ -338,7 +355,10 @@
   }
   function physStep(dt) {
     if (!ball.moving && !restingContacts()) return;
-    const ev = integrate(ball, dt, ball.tBase != null ? ball.tBase + ball.movingTime : simTime, true);
+    // a mucha velocidad, el paso se parte en trozos de como mucho 4 cm para no atravesar paredes ni esquinas
+    const v3 = Math.hypot(ball.vx, ball.vy, ball.vz), parts = Math.min(6, Math.max(1, Math.ceil(v3 * dt / 0.04)));
+    let ev = null;
+    for (let k = 0; k < parts && !ev && ball.moving; k++) ev = integrate(ball, dt / parts, ball.tBase != null ? ball.tBase + ball.movingTime : simTime, true);
     if (ev === 'hole') { holeIn(); return; }
     if (ev === 'agua' || ev === 'fuera' || ev === 'trampa') { hazard(ev); return; }
     const c = cellAt(ball.x, ball.z), tt = ball.tBase != null ? ball.tBase + ball.movingTime : simTime;

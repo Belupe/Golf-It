@@ -35,22 +35,22 @@ function hashSeed(n) {
 // --------------------------- temas (20 mundos) ---------------------------
 const THEMES = [
   { name: 'Isla Tropical',  env: 'ocean', wallStyle: 'stone', floor: '#43b047', floor2: '#2f9a3a', side: '#9c9a92', wall: '#b9b6ae', sky: '#5fb4f0', water: '#1f8fe0', fog: 0.006, props: ['palm', 'palm', 'rock', 'bush'] },
-  { name: 'Pradera',        env: 'land',  wallStyle: 'wood',  floor: '#56b84a', floor2: '#41a039', side: '#8a5a32', wall: '#c99a62', sky: '#8ecae6', fog: 0.010, ground: '#6aa84f', props: ['tree', 'tree', 'rock', 'flower', 'bush'] },
+  { name: 'Pradera',        env: 'land',  wallStyle: 'wood',  floor: '#56b84a', floor2: '#41a039', side: '#8a5a32', wall: '#c99a62', sky: '#8ecae6', fog: 0.010, ground: '#6aa84f', props: ['tree', 'tree', 'rock', 'flower', 'bush', 'fence', 'haybale', 'fence'] },
   { name: 'Playa Dorada',   env: 'ocean', wallStyle: 'stone', floor: '#5cbf52', floor2: '#47a843', side: '#d9c08a', wall: '#e8dcc0', sky: '#7cc8ff', water: '#22a6e8', fog: 0.006, props: ['palm', 'umbrella', 'rock', 'buoy'] },
-  { name: 'Bosque',         env: 'land',  wallStyle: 'wood',  floor: '#47a845', floor2: '#358f37', side: '#5d4037', wall: '#8a6440', sky: '#9fc5a8', fog: 0.020, ground: '#3e7d3a', props: ['pine', 'pine', 'pine', 'rock', 'bush'] },
-  { name: 'Desierto',       env: 'land',  wallStyle: 'stone', floor: '#8cc24c', floor2: '#77ab3e', side: '#b0743a', wall: '#d9a56b', sky: '#ffd59e', fog: 0.010, ground: '#e0b36a', props: ['cactus', 'cactus', 'rock', 'mesa'] },
+  { name: 'Bosque',         env: 'land',  wallStyle: 'wood',  floor: '#47a845', floor2: '#358f37', side: '#5d4037', wall: '#8a6440', sky: '#9fc5a8', fog: 0.020, ground: '#3e7d3a', props: ['pine', 'pine', 'pine', 'rock', 'bush', 'mushroom', 'log'] },
+  { name: 'Desierto',       env: 'land',  wallStyle: 'stone', floor: '#8cc24c', floor2: '#77ab3e', side: '#b0743a', wall: '#d9a56b', sky: '#ffd59e', fog: 0.010, ground: '#e0b36a', props: ['cactus', 'cactus', 'rock', 'mesa', 'barrel'] },
   { name: 'Archipiélago',   env: 'ocean', wallStyle: 'stone', floor: '#3fae4e', floor2: '#2c963f', side: '#8f8d86', wall: '#a9a69e', sky: '#56a8e8', water: '#1a7fd0', fog: 0.006, props: ['palm', 'rock', 'palm', 'lighthouse'] },
-  { name: 'Nieve',          env: 'land',  wallStyle: 'ice',   floor: '#e6f4fb', floor2: '#d3eaf5', side: '#90a4ae', wall: '#cfe8f7', sky: '#dfe9f3', fog: 0.016, ground: '#f4f8fb', props: ['snowpine', 'snowpine', 'snowman', 'rock'] },
-  { name: 'Jardín Japonés', env: 'land',  wallStyle: 'wood',  floor: '#6aa84f', floor2: '#578f40', side: '#5d4037', wall: '#c62828', sky: '#f8c7d8', fog: 0.012, ground: '#9ccc65', props: ['cherry', 'cherry', 'lantern', 'rock', 'bush'] },
+  { name: 'Nieve',          env: 'land',  wallStyle: 'ice',   floor: '#e6f4fb', floor2: '#d3eaf5', side: '#90a4ae', wall: '#cfe8f7', sky: '#dfe9f3', fog: 0.016, ground: '#f4f8fb', props: ['snowpine', 'snowpine', 'snowman', 'rock', 'xmastree', 'gift'] },
+  { name: 'Jardín Japonés', env: 'land',  wallStyle: 'wood',  floor: '#6aa84f', floor2: '#578f40', side: '#5d4037', wall: '#c62828', sky: '#f8c7d8', fog: 0.012, ground: '#9ccc65', props: ['cherry', 'cherry', 'lantern', 'rock', 'bush', 'torii'] },
   { name: 'Ciudad',         env: 'land',  wallStyle: 'stone', floor: '#4fae4f', floor2: '#3d963f', side: '#78909c', wall: '#9aa5ab', sky: '#b0bec5', fog: 0.012, ground: '#8a979e', props: ['building', 'building', 'lamp', 'tree'] },
-  { name: 'Volcán',         env: 'land',  wallStyle: 'stone', floor: '#5f7a52', floor2: '#4d6643', side: '#263238', wall: '#5a5a5a', sky: '#5a3028', fog: 0.020, ground: '#c62828', groundEmissive: '#ff5722', props: ['rock', 'rock', 'crystal', 'pillar'] },
-  { name: 'Pantano',        env: 'land',  wallStyle: 'wood',  floor: '#6f9f3a', floor2: '#5c862f', side: '#33691e', wall: '#6d4c41', sky: '#aab8a8', fog: 0.022, ground: '#55702c', props: ['reed', 'reed', 'deadtree', 'rock'] },
-  { name: 'Cueva',          env: 'void',  wallStyle: 'stone', floor: '#6f8c9a', floor2: '#5d7886', side: '#37474f', wall: '#6b7880', sky: '#0d0d1a', fog: 0.024, ground: '#1a1a2e', props: ['crystal', 'crystal', 'stalagmite'] },
+  { name: 'Volcán',         env: 'land',  wallStyle: 'stone', floor: '#5f7a52', floor2: '#4d6643', side: '#263238', wall: '#5a5a5a', sky: '#5a3028', fog: 0.020, ground: '#c62828', groundEmissive: '#ff5722', props: ['rock', 'rock', 'crystal', 'pillar', 'torch', 'statue'] },
+  { name: 'Pantano',        env: 'land',  wallStyle: 'wood',  floor: '#6f9f3a', floor2: '#5c862f', side: '#33691e', wall: '#6d4c41', sky: '#aab8a8', fog: 0.022, ground: '#55702c', props: ['reed', 'reed', 'deadtree', 'rock', 'tombstone', 'pumpkin', 'tombstone'] },
+  { name: 'Cueva',          env: 'void',  wallStyle: 'stone', floor: '#6f8c9a', floor2: '#5d7886', side: '#37474f', wall: '#6b7880', sky: '#0d0d1a', fog: 0.024, ground: '#1a1a2e', props: ['crystal', 'crystal', 'stalagmite', 'cart', 'beam', 'torch'] },
   { name: 'Arrecife',       env: 'ocean', wallStyle: 'stone', floor: '#2fb38a', floor2: '#239b77', side: '#e0d6c0', wall: '#efe7d4', sky: '#81d4fa', water: '#13b5c9', fog: 0.006, props: ['palm', 'buoy', 'rock', 'coral'] },
-  { name: 'Jungla',         env: 'land',  wallStyle: 'wood',  floor: '#36913a', floor2: '#2a7a2f', side: '#3e2723', wall: '#8d6e63', sky: '#a5d6a7', fog: 0.022, ground: '#2e5e2a', props: ['tree', 'tree', 'bush', 'bush', 'palm'] },
+  { name: 'Jungla',         env: 'land',  wallStyle: 'wood',  floor: '#36913a', floor2: '#2a7a2f', side: '#3e2723', wall: '#8d6e63', sky: '#a5d6a7', fog: 0.022, ground: '#2e5e2a', props: ['tree', 'tree', 'bush', 'bush', 'palm', 'statue', 'stonesphere', 'torch'] },
   { name: 'Ártico',         env: 'ocean', wallStyle: 'ice',   floor: '#e3f2fd', floor2: '#cfe6f8', side: '#90caf9', wall: '#d6ecfb', sky: '#e1f5fe', water: '#4a90c8', fog: 0.012, props: ['iceberg', 'iceberg', 'igloo', 'snowman'] },
   { name: 'Cañón',          env: 'land',  wallStyle: 'stone', floor: '#7cb342', floor2: '#689c36', side: '#a1453a', wall: '#c27a5e', sky: '#ffcc80', fog: 0.010, ground: '#c97b4a', props: ['mesa', 'mesa', 'cactus', 'rock'] },
-  { name: 'Castillo',       env: 'land',  wallStyle: 'stone', floor: '#5b9a33', floor2: '#4a842a', side: '#9e9e9e', wall: '#8c8c8c', sky: '#7986cb', fog: 0.012, ground: '#689f38', props: ['tower', 'tower', 'tree', 'rock'] },
+  { name: 'Castillo',       env: 'land',  wallStyle: 'stone', floor: '#5b9a33', floor2: '#4a842a', side: '#9e9e9e', wall: '#8c8c8c', sky: '#7986cb', fog: 0.012, ground: '#689f38', props: ['tower', 'tower', 'tree', 'rock', 'barrel', 'torch', 'fence'] },
   { name: 'Neón',           env: 'void',  wallStyle: 'neon',  floor: '#2d2d60', floor2: '#25254f', side: '#0f0f23', wall: '#00e5ff', wallEmissive: '#00bcd4', sky: '#050510', fog: 0.016, ground: '#0a0a1a', props: ['neon', 'neon', 'neon', 'building'], stars: true },
   { name: 'Luna',           env: 'void',  wallStyle: 'stone', floor: '#a4a4a4', floor2: '#929292', side: '#616161', wall: '#bdbdbd', sky: '#000000', fog: 0.0, ground: '#757575', props: ['rock', 'rock', 'crater', 'flagpole'], stars: true },
   { name: 'Espacio',        env: 'void',  wallStyle: 'neon',  floor: '#4a2fb0', floor2: '#3d2696', side: '#1a0b4d', wall: '#7c4dff', wallEmissive: '#651fff', sky: '#000011', fog: 0.0, ground: null, props: ['planet', 'planet', 'crystal'], stars: true }
@@ -168,7 +168,7 @@ function addCritters(c, world, seed) {
     const along = seg.dir[0] !== 0 ? 'x' : 'z', across = along === 'x' ? 'z' : 'x';
     if (kind === 'loop') {
       if (!cd.llano || cd.w > 3) continue;
-      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, fx: seg.dir[0], fz: seg.dir[1], r: 0.85, W: cd.w });
+      c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, fx: seg.dir[0], fz: seg.dir[1], r: 0.75, W: cd.w });
     } else if (kind === 'pendulum') {
       if (cd.w > 3) continue;
       c.critters.push({ kind, x: cd.x, z: cd.z, y: cd.y, axis: across, half: cd.w / 2, L: 1.2, amp: Math.asin(Math.min(0.95, (cd.w / 2 - 0.12) / 1.2)), speed: 1.6 + rng() * 0.8, phase: rng() * 6.283 });

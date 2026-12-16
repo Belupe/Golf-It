@@ -33,12 +33,19 @@
     },
     fail(msg) { this.connecting = false; modal(`<h2>Ups</h2><div class="center">${esc(msg)}</div>`, [{ label: 'Volver', fn: openMultiplayer }]); },
     leave(silent) {
-      this.leaving = true; clearTimeout(this.lt);
+      this.leaving = true; clearTimeout(this.lt); clearInterval(this.hb);
       const ws = this.ws; this.ws = null; if (ws) { try { ws.close(); } catch (e) { } }
       this.st = null; for (const g of ghosts.values()) if (g.model) disposeBallModel(g.model); ghosts.clear();
       if (!silent && mode === 'online') mode = 'career';
     },
     send(o) { if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o)); },
+    // latido cada 4 s: mide el ping, avisa al servidor de que seguimos aquí y comparte ping y FPS (para el Tab)
+    latido() {
+      clearInterval(this.hb); this.ping = 0;
+      const ws = this.ws;
+      const tic = () => { if (this.ws !== ws || !ws || ws.readyState !== 1) { clearInterval(this.hb); return; } this.send({ t: 'ping', c: performance.now() }); this.send({ t: 'st', f: fpsNow(), p: this.ping || 0 }); };
+      tic(); this.hb = setInterval(tic, 4000);
+    },
     tickAim(dt) {
       this.aimT = (this.aimT || 0) + dt; if (this.aimT < 0.1) return; this.aimT = 0;
       const showing = state === 'play' && !ball.moving && (aim.dragging || aimKeys);
@@ -57,10 +64,16 @@
     onMsg(m) {
       switch (m.t) {
         case 'b': { if (Array.isArray(m.m)) for (const x of m.m) if (x && x.id !== this.id) this.onMsg(x); break; }   // paquete de posiciones y apuntados
-        case 'welcome': this.id = m.id; this.send({ t: 'hello', name: save.name, cos: myCos() }); break;
+        case 'welcome': {
+          // si el servidor tiene una versión más nueva del juego, recargar (volviendo a la misma sala)
+          if (m.v && BUILD !== '__BUILD__' && m.v !== BUILD) { this.leave(true); modal('<h2>🔄 Actualizando…</h2><div class="center">Hay una versión nueva del juego.</div>', [], true); const u = new URL(location.href); u.searchParams.set('sala', this.room); setTimeout(() => location.replace(u.toString()), 600); return; }
+          this.id = m.id; this.send({ t: 'hello', name: save.name, cos: myCos() }); this.latido(); break;
+        }
+        case 'pong': { const rtt = performance.now() - (+m.c || 0); if (rtt >= 0 && rtt < 30000) this.ping = this.ping ? Math.round(this.ping * 0.6 + rtt * 0.4) : Math.round(rtt); break; }
+        case 'st': { const g = ghosts.get(m.id); if (g) { g.fps = m.f; g.ping = m.p; } break; }
         case 'error': { const was = mode === 'online' && state !== 'menu'; this.leave(true); if (was) openMenu(); this.fail(m.msg || 'Error de la sala'); break; }
-        case 'state': this.st = m; if (m.phase === 'lobby') this.showLobby(); else if (state === 'spectate') showSpectate(); syncGhosts(); break;
-        case 'begin': this.holes = m.holes; this.idx = m.idx; this.beginHole(); break;
+        case 'state': this.st = m; this.stAt = performance.now(); precalcPars(m.holes); if (m.phase === 'lobby') this.showLobby(); else if (state === 'spectate') showSpectate(); syncGhosts(); break;
+        case 'begin': this.holes = m.holes; this.idx = m.idx; precalcPars(m.holes); this.beginHole(); break;
         case 'aim': { const g = ghosts.get(m.id); if (g) g.aim = { a: m.a, p: m.p, y: m.y, pi: m.pi, d: m.d }; break; }
         case 'shot': { const g = ghosts.get(m.id); if (g) { g.strokes = m.strokes; if (g.aim) g.aim.p = -1; } if (state === 'spectate') specBar(); break; }
         case 'react': { if (m.id !== this.id) specGotReact(m); break; }
@@ -228,3 +241,10 @@
     else if (state === 'play' && net.st.deadline < 30000) { $('#turnTag').style.display = 'block'; $('#turnTag').textContent = `⏳ Quedan ${Math.max(0, Math.ceil(net.st.deadline / 1000))} s para terminar el hoyo`; }
   }, 1000);
 
+
+  // Si se publica una versión nueva mientras alguien está en el menú, se recarga sola (así nadie juega con una
+  // versión vieja que no entiende los mensajes nuevos de las salas). Durante una partida no se toca nada.
+  if (BUILD !== '__BUILD__' && /^https?:/.test(location.protocol)) setInterval(async () => {
+    if (state !== 'menu' || document.hidden || $('#modalWrap').classList.contains('show')) return;
+    try { const j = await (await fetch(API + '/version', { cache: 'no-store' })).json(); if (j.build && j.build !== BUILD && state === 'menu') location.reload(); } catch (e) { }
+  }, 90000);

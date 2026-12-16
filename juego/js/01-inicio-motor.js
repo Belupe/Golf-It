@@ -14,5 +14,6 @@
   const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
   // El servidor sirve la web y la API en el mismo sitio (/api). Abriendo el archivo suelto (file://) se usa el servidor publicado.
   const API_PUBLICA = 'https://golfit.belucm.me/api';
+  const BUILD = '__BUILD__';   // lo cambia herramientas/construir.mjs por la versión de la web
   const API = new URLSearchParams(location.search).get('api') || (location.protocol === 'http:' || location.protocol === 'https:' ? location.origin + '/api' : API_PUBLICA);
   const M_PER_CELL = 2;
