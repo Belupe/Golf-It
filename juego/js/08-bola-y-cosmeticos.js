@@ -330,8 +330,10 @@
     const root = new THREE.Group();
     const ball = new THREE.Mesh(BALL_GEO, ballMaterial(cos));
     ball.castShadow = true; root.add(ball);
-    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false }));
-    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1; shadow.scale.set(9, 9, 1); shadow.renderOrder = 1; shadow.userData.fakeShadow = true; root.add(shadow);
+    // sombra de contacto: una mancha redonda y difuminada justo debajo de la bola (antes era un cuadrado negro
+    // del tamaño de una casilla, el «recuadro» que se veía alrededor de cada jugador)
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#000000', map: blobShadowTex(), transparent: true, opacity: 0.45, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.99; shadow.scale.set(2.6, 2.6, 1); shadow.renderOrder = 1; shadow.userData.fakeShadow = true; root.add(shadow);
     const deco = new THREE.Group(); root.add(deco);
     const hat = buildHat(cos.hat || 'none'); deco.add(hat);
     const acc = buildAcc(cos.acc || 'none'); deco.add(acc);
@@ -344,13 +346,24 @@
     root.scale.setScalar(r);
     return { root, ball, shadow, radius: r, deco, hat, acc };
   }
+  // textura de la sombra: negro en el centro que se desvanece hacia el borde (un círculo suave)
+  let _blobTex = null;
+  function blobShadowTex() {
+    if (_blobTex) return _blobTex;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d');
+    const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.75)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+    _blobTex = new THREE.CanvasTexture(cv); return _blobTex;
+  }
+  // coloca la sombra en el suelo bajo la bola: si la bola va por el aire, la sombra se agranda y se aclara
   function placeBallShadow(model, x, y, z, floorY) {
     if (!model || !model.shadow) return;
-    const radius = model.radius || R, altitude = Math.max(0, y - floorY);
+    const radius = model.radius || R, altitude = Math.max(0, y - R - floorY);
     model.shadow.position.set(0, (floorY - y + 0.012) / radius, 0);
-    const size = 9 + Math.min(20, altitude * 8);
+    const size = 2.6 + Math.min(4, altitude * 6);
     model.shadow.scale.set(size, size, 1);
-    model.shadow.material.opacity = 0.22 / (1 + altitude * 0.7);
+    model.shadow.material.opacity = 0.45 / (1 + altitude * 3);
   }
   // miniaturas 3D de la tienda: la bola tal como quedaría con ese objeto puesto
   let thumbR = null, thumbScene = null, thumbCam = null, thumbBusy = false;
@@ -374,7 +387,7 @@
     let m;
     if (cos.only === 'acc') { const g = buildAcc(cos.id), b = new THREE.Mesh(BALL_GEO, stdMat('#f5f5f5', { roughness: 0.5 })); const root = new THREE.Group(); root.add(b); root.add(g); root.rotation.set(0.1, 0.45, 0); m = { root, ball: null, hat: g }; }
     else if (cos.only === 'hat') { const g = buildHat(cos.id); g.rotation.set(0.12, -0.5, 0); const root = new THREE.Group(); root.add(g); m = { root, ball: null, hat: g }; }
-    else { m = makeBallModel({ paint: cos.id, color: cos.color, hat: 'none', face: 'none' }, 1); m.ball.rotation.x = 0.25; }
+    else { m = makeBallModel({ paint: cos.id, color: cos.color, hat: 'none', face: 'none' }, 1); m.ball.rotation.x = 0.25; m.shadow.visible = false; }
     thumbScene.add(m.root);
     m.root.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(m.root);
