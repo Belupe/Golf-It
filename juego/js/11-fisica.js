@@ -182,6 +182,25 @@
     }
     return false;
   }
+  // ---------------------------------------------------------------- decoración grande (barco, molino, castillo…)
+  // Cada elemento tiene sus cajas en coordenadas propias; la bola se pasa a esas coordenadas (está girado),
+  // choca con collideBox y se vuelve a pasar al mundo.
+  const _dl = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, air: false };
+  function collideDeco(s, live) {
+    const L = course.decoCols; if (!L || !L.length) return;
+    for (const d of L) {
+      const dx = s.x - d.x, dz = s.z - d.z;
+      if (dx * dx + dz * dz > d.rad * d.rad) continue;
+      // al girar el grupo un ángulo a: mundo = (lx·cos + lz·sin, −lx·sin + lz·cos) → local = (dx·cos − dz·sin, dx·sin + dz·cos)
+      _dl.x = dx * d.cos - dz * d.sin; _dl.z = dx * d.sin + dz * d.cos; _dl.y = s.y - d.y;
+      _dl.vx = s.vx * d.cos - s.vz * d.sin; _dl.vz = s.vx * d.sin + s.vz * d.cos; _dl.vy = s.vy; _dl.air = s.air;
+      let hit = false;
+      for (const b of d.cajas) if (collideBox(_dl, b, 0.6, null, live)) hit = true;
+      if (!hit) continue;
+      s.x = d.x + _dl.x * d.cos + _dl.z * d.sin; s.z = d.z - _dl.x * d.sin + _dl.z * d.cos; s.y = _dl.y + d.y;
+      s.vx = _dl.vx * d.cos + _dl.vz * d.sin; s.vz = -_dl.vx * d.sin + _dl.vz * d.cos; s.vy = _dl.vy; s.air = _dl.air;
+    }
+  }
   // Bola parada: las piezas que se mueven (puertas, bloques, aspas) la empujan en vez de atravesarla.
   function restingContacts() {
     if (ball.moving || ball.respawning || ball.inHole || !course) return false;
@@ -389,6 +408,7 @@
     for (const b of course.bumpers) if (collideCyl(s, b.x, b.z, b.r, b.y, 0.9, 1.1) && live) { Snd.bumper(); flashBumper(b); msEv('bumps'); }
     for (const sp of course.spinners) collideSpinner(s, sp, t, live);
     collideCritters(s, t, live);
+    collideDeco(s, live);
     if (live) collideGhosts(s);
     if (rimCollide(s, live)) { const k = Math.max(0, 1 - 1.5 * dt); s.vx *= k; s.vz *= k; }
     if (s.inHole && s.y < course.hole.y - 0.06) return 'hole';
@@ -408,6 +428,8 @@
     if (!ball.air && sp < 0.05 && !ball.inHole) {
       const gr = c ? gradAt(c) : [0, 0];
       if (!(gr[0] || gr[1]) || ball.movingTime > 6) {
+        // parada fuera del recorrido (encima del barco, del castillo…): es «fuera», vuelve al último sitio bueno
+        if (!c && !ball.onPlat) { hazard('fuera'); return; }
         ball.vx = 0; ball.vz = 0;
         if (ball.onPlat) { ball.ridePlat = ball.onPlat; const off = platOff(ball.onPlat, simTime); ball.rideBase = (ball.onPlat.axis === 'x' ? ball.x : ball.z) - off; }
         ballStopped();

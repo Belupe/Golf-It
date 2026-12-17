@@ -10,7 +10,28 @@
     'Nieve': 'nieve', 'Ártico': 'nieve', 'Pantano': 'luciernagas', 'Jungla': 'luciernagas', 'Jardín Japonés': 'petalos',
     'Volcán': 'brasas', 'Bosque': 'hojas'
   };
+  // Cajas de choque de cada elemento de fondo, en sus coordenadas (antes de girarlo y colocarlo):
+  // [x0, x1, y0, y1, z0, z1]. Son aproximadas, del tamaño de las partes grandes de cada modelo.
+  function cajasFondo(fondo) {
+    const B = [];
+    const caja = (x0, x1, y0, y1, z0, z1) => B.push({ x0, x1, y0, y1, z0, z1 });
+    if (fondo === 'molino') caja(-1.05, 1.05, -1, 4.5, -1.05, 1.05);
+    else if (fondo === 'barco') {
+      caja(-2.5, 2.5, -1, 1.14, -0.87, 0.87);            // casco
+      caja(-2.9, -1.5, 0.9, 1.85, -0.85, 0.85);          // camarote de popa
+      caja(2.5, 3.9, -1, 1.0, -0.55, 0.55);              // proa
+      caja(-0.9, -0.7, 1.1, 5.5, -0.12, 0.12); caja(1.1, 1.3, 1.1, 4.9, -0.12, 0.12);   // mástiles
+      caja(-0.75, -0.55, 2.0, 4.9, -0.9, 0.9); caja(1.25, 1.45, 2.0, 4.4, -0.9, 0.9);   // velas
+    } else if (fondo === 'arbolgigante') { caja(-1.6, 1.6, -1, 3.0, -1.6, 1.6); caja(-0.9, 0.9, 3.0, 6.4, -0.9, 0.9); }
+    else if (fondo === 'cripta') { caja(-1.5, 1.5, -1, 2.2, -1.2, 1.2); caja(-1.28, 1.28, -1, 2.2, 1.12, 1.48); caja(-1.4, 1.4, 2.2, 3.1, -1.1, 1.1); }
+    else if (fondo === 'piramide') { for (let k = 0; k < 5; k++) { const h = (6 - k * 1.1) / 2; caja(-h, h, k ? k * 0.8 : -1, (k + 1) * 0.8, -h, h); } caja(-0.6, 0.6, 4.0, 5.0, -0.6, 0.6); }
+    else if (fondo === 'castillo') { caja(-2.25, 2.25, -1, 2.6, -1.3, 1.3); for (const x of [-2.3, 2.3]) for (const z of [-1.3, 1.3]) caja(x - 0.62, x + 0.62, -1, 3.6, z - 0.62, z + 0.62); }
+    else if (fondo === 'pagoda') { for (let k = 0; k < 4; k++) { const w = 3 - k * 0.55, h = w * 0.35, t = w * 0.53; caja(-h, h, k ? k * 1.2 : -1, k * 1.2 + 0.9, -h, h); caja(-t, t, k * 1.2 + 0.85, k * 1.2 + 1.35, -t, t); } }
+    else if (fondo === 'arco') { caja(-2.6, -1.4, -1, 4, -0.7, 0.7); caja(1.4, 2.6, -1, 4, -0.7, 0.7); caja(-2.7, 2.7, 3.85, 4.95, -0.75, 0.75); }
+    return B;
+  }
   function buildAmbience(c) {
+    c.decoCols = [];
     const theme = c.theme, grp = new THREE.Group(), out = { grp, spin: null, parts: null, data: null, kind: AMB_PART[theme.name] };
     const cx = (c.bounds.x0 + c.bounds.x1) / 2, cz = (c.bounds.z0 + c.bounds.z1) / 2, ext = Math.max(c.bounds.x1 - c.bounds.x0, c.bounds.z1 - c.bounds.z0) / 2;
     const r = mulberry32(hashSeed((c.n || 0) * 17 + 3 + (c.daily || 0)));
@@ -25,6 +46,10 @@
       const agua = theme.env === 'ocean';
       g.position.set(cx + Math.cos(ang) * dist, agua ? oceanY : G.BASE_Y, cz + Math.sin(ang) * dist);
       g.rotation.y = -ang + Math.PI / 2 + (r() - 0.5) * 0.6;
+      // la física choca con estas cajas (ver collideDeco en 11-fisica.js)
+      const cajas = cajasFondo(fondo);
+      c.decoCols = [{ x: g.position.x, y: g.position.y, z: g.position.z, cos: Math.cos(g.rotation.y), sin: Math.sin(g.rotation.y), cajas,
+        rad: Math.max(...cajas.map((b) => Math.hypot(Math.max(-b.x0, b.x1), Math.max(-b.z0, b.z1)))) + 0.5 }];
       const add = (ge, m, x, y, z, rx, ry, rz, sx, sy, sz) => { const o = new THREE.Mesh(ge, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); if (sx) o.scale.set(sx, sy || sx, sz || sx); o.castShadow = true; g.add(o); return o; };
       const madera = stdMat('#8d6e63', { roughness: 0.85 }), piedra = stdMat('#9e9e9e', { roughness: 1 });
       if (fondo === 'molino') {
