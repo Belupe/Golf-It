@@ -28,7 +28,7 @@ Para ver lo que ha hecho: `journalctl -u belucm-golfit-sync -n 30`. Para forzarl
 Necesita Node.js 22.13 o más nuevo (usa `node:sqlite`, que viene con Node).
 
 ```
-git clone https://github.com/Belupe/golf-it-.git /home/nach/belucm-golfit
+git clone https://github.com/Belupe/Golf-It.git /home/nach/belucm-golfit
 cd /home/nach/belucm-golfit
 npm ci && node herramientas/construir.mjs
 sudo sh despliegue/instalar.sh
