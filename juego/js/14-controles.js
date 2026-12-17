@@ -61,20 +61,38 @@
       if (k === 'c' && !e.repeat) toggleCam();
       if (k === 'r' && !e.repeat && mode !== 'online' && mode !== 'match') restartHole();
       if (k === 'escape') pauseMenu();
-      if (['arrowleft', 'arrowright', 'a', 'd', 'arrowup', 'arrowdown', 'w', 's'].includes(k)) { cam.free = false; aimKeys = true; }
+      if (['arrowleft', 'arrowright', 'a', 'd', 'arrowup', 'arrowdown', 'w', 's'].includes(k)) {
+        cam.free = false; aimKeys = true;
+        // un toque = un paso pequeño y exacto (medio grado de giro o un 1 % de fuerza); con Shift, la mitad
+        if (!e.repeat && !ball.moving) {
+          const fino = e.shiftKey ? 0.5 : 1;
+          if (k === 'arrowleft' || k === 'a') aim.angle += AIM_PASO * fino;
+          else if (k === 'arrowright' || k === 'd') aim.angle -= AIM_PASO * fino;
+          else if (k === 'arrowup' || k === 'w') aim.power = clamp(aim.power + 0.01 * fino, 0.03, 1);
+          else aim.power = clamp(aim.power - 0.01 * fino, 0.03, 1);
+          aim.dirty = true; keyHold = 0;
+        }
+      }
     } else if (k === 'escape' && $('#modalWrap').classList.contains('show') && modalCloser) { modalCloser(); }
     keys[k] = true;
   });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  // Apuntar con el teclado: un toque mueve un paso exacto (ver keydown). Si se mantiene la tecla, tras un
+  // momento empieza a girar despacio (unos 10° por segundo) y va acelerando suave hasta ~80° por segundo.
+  // Con Shift todo va 4 veces más lento, para afinar.
+  const AIM_PASO = Math.PI / 360;      // medio grado
   function updateKeyboard(dt) {
     if (ball.moving || $('#modalWrap').classList.contains('show')) { keyHold = 0; return; }
     let rot = 0, pw = 0;
     if (keys['arrowleft'] || keys['a']) rot += 1; if (keys['arrowright'] || keys['d']) rot -= 1;
     if (keys['arrowup'] || keys['w']) pw += 1; if (keys['arrowdown'] || keys['s']) pw -= 1;
-    if (rot || pw) keyHold += dt; else keyHold = 0;
-    const accel = 0.45 + Math.min(1, keyHold / 1.2);
-    if (rot) { aim.angle += rot * 1.6 * accel * dt; aim.dirty = true; }
-    if (pw) { aim.power = clamp(aim.power + pw * 0.55 * accel * dt, 0.03, 1); aim.dirty = true; }
+    if (rot || pw) keyHold += dt; else { keyHold = 0; return; }
+    const espera = 0.3;                                  // el primer instante solo cuenta el toque
+    if (keyHold < espera) return;
+    const t = Math.min(1, (keyHold - espera) / 1.8), suave = t * t * (3 - 2 * t);
+    const fino = keys['shift'] ? 0.25 : 1;
+    if (rot) { aim.angle += rot * (0.17 + 1.23 * suave) * fino * dt; aim.dirty = true; }
+    if (pw) { aim.power = clamp(aim.power + pw * (0.08 + 0.42 * suave) * fino * dt, 0.03, 1); aim.dirty = true; }
   }
 
