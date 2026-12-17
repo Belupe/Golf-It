@@ -28,6 +28,7 @@
   }
 
   function buildCourse(c) {
+    const solidos = [];   // adornos con colisión (ver buildColliders)
     disposeCourse();
     course = c;
     const theme = c.theme;
@@ -185,13 +186,14 @@
       const wm = waterMats[waterMats.length - 1]; wm.uniforms.uFog.value.copy(fogCol); wm.uniforms.uFogD.value = Math.max(0.004, fogBase);
       const rng = mulberry32(hashSeed(c.n || c.daily || 7) ^ 0xabc);
       const nIs = 6 + Math.floor(rng() * 5);
+      const addS = (o) => { solidos.push(o); courseGroup.add(o); };
       const iceWorld = theme.props && theme.props.includes('iceberg');
       for (let k = 0; k < nIs; k++) {
         const a = rng() * TAU, dist = ext + 10 + rng() * 40, ix = cx + Math.cos(a) * dist, iz = cz + Math.sin(a) * dist, rad = 2.5 + rng() * 5;
-        const sand = new THREE.Mesh(geo('sphere', 1), stdMat(iceWorld ? '#f4fbff' : '#f1d58a', { roughness: 1, map: makeTex('fine') })); sand.scale.set(rad, rad * 0.22, rad * (0.7 + rng() * 0.5)); sand.position.set(ix, oceanY - 0.1, iz); sand.receiveShadow = true; courseGroup.add(sand);
+        const sand = new THREE.Mesh(geo('sphere', 1), stdMat(iceWorld ? '#f4fbff' : '#f1d58a', { roughness: 1, map: makeTex('fine') })); sand.scale.set(rad, rad * 0.22, rad * (0.7 + rng() * 0.5)); sand.position.set(ix, oceanY - 0.1, iz); sand.receiveShadow = true; addS(sand);
         const np = 1 + Math.floor(rng() * 4);
-        for (let q = 0; q < np; q++) courseGroup.add(buildProp({ type: q === 0 && rng() < 0.4 ? 'rock' : (iceWorld ? 'snowpine' : 'palm'), x: ix + (rng() - 0.5) * rad, z: iz + (rng() - 0.5) * rad * 0.6, y: oceanY + rad * 0.15, s: 1.4 + rng() * 1.3, rot: rng() * TAU }));
-        if (rng() < 0.6) courseGroup.add(buildProp({ type: 'rock', x: ix + (rng() - 0.5) * rad * 0.8, z: iz + (rng() - 0.5) * rad * 0.5, y: oceanY + rad * 0.12, s: 1.5 + rng() * 2, rot: rng() * TAU }));
+        for (let q = 0; q < np; q++) addS(buildProp({ type: q === 0 && rng() < 0.4 ? 'rock' : (iceWorld ? 'snowpine' : 'palm'), x: ix + (rng() - 0.5) * rad, z: iz + (rng() - 0.5) * rad * 0.6, y: oceanY + rad * 0.15, s: 1.4 + rng() * 1.3, rot: rng() * TAU }));
+        if (rng() < 0.6) addS(buildProp({ type: 'rock', x: ix + (rng() - 0.5) * rad * 0.8, z: iz + (rng() - 0.5) * rad * 0.5, y: oceanY + rad * 0.12, s: 1.5 + rng() * 2, rot: rng() * TAU }));
       }
     } else if (theme.ground) {
       const opts = { color: new THREE.Color(theme.ground), roughness: 1, map: makeTex('fine') };
@@ -211,8 +213,10 @@
       courseGroup.add(new THREE.Points(g, track(new THREE.PointsMaterial({ color: 0xffffff, size: 2.4, sizeAttenuation: true, fog: false }))));
     }
     propGroups = [];
-    if (theme.env !== 'ocean') for (const p of c.props) { const pg = buildProp(p); propGroups.push(pg); courseGroup.add(pg); }
+    if (theme.env !== 'ocean') for (const p of c.props) { const pg = buildProp(p); propGroups.push(pg); solidos.push(pg); courseGroup.add(pg); }
     dyn.amb = buildAmbience(c); courseGroup.add(dyn.amb.grp); if (dyn.amb.parts) track(dyn.amb.parts.geometry), track(dyn.amb.parts.material);
+    // todos los adornos (árboles, rocas, barriles, islas…) tienen colisión: una caja por cada pieza de su modelo
+    courseGroup.updateMatrixWorld(true); c.propGrid = buildColliders(solidos);
     scene.add(courseGroup);
 
     if (!aimMesh) {
@@ -345,4 +349,21 @@
         const th = pendAngle(cr, t); if (cr.axis === 'x') o.arm.rotation.z = th; else o.arm.rotation.x = -th;
       } else if (cr.kind === 'windmill') o.rot.rotation.z = millAngle(cr, t);
     }
+  }
+
+  // Cajas de choque de los adornos, sacadas de sus modelos 3D: una caja (alineada con los ejes) por cada pieza.
+  // Se guardan en una rejilla de 2×2 casillas para que la física solo mire las que tiene cerca.
+  const COL_CELDA = 2;
+  function buildColliders(objs) {
+    const grid = new Map(), bb = new THREE.Box3();
+    for (const o of objs) o.traverse((m) => {
+      if (!m.isMesh || !m.visible) return;
+      bb.setFromObject(m); if (bb.isEmpty()) return;
+      const b = { x0: bb.min.x, x1: bb.max.x, y0: bb.min.y, y1: bb.max.y, z0: bb.min.z, z1: bb.max.z };
+      for (let gx = Math.floor((b.x0 - R) / COL_CELDA); gx <= Math.floor((b.x1 + R) / COL_CELDA); gx++)
+        for (let gz = Math.floor((b.z0 - R) / COL_CELDA); gz <= Math.floor((b.z1 + R) / COL_CELDA); gz++) {
+          const k = gx + ',' + gz; let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(b);
+        }
+    });
+    return grid;
   }

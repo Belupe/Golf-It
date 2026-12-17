@@ -201,6 +201,12 @@
       s.vx = _dl.vx * d.cos + _dl.vz * d.sin; s.vz = -_dl.vx * d.sin + _dl.vz * d.cos; s.vy = _dl.vy; s.air = _dl.air;
     }
   }
+  // adornos (árboles, rocas, barriles, islas…): cajas sacadas de sus modelos, en una rejilla
+  function collideProps(s, live) {
+    const g = course.propGrid; if (!g || !g.size) return;
+    const L = g.get(Math.floor(s.x / COL_CELDA) + ',' + Math.floor(s.z / COL_CELDA)); if (!L) return;
+    for (const b of L) collideBox(s, b, 0.5, null, live);
+  }
   // Bola parada: las piezas que se mueven (puertas, bloques, aspas) la empujan en vez de atravesarla.
   function restingContacts() {
     if (ball.moving || ball.respawning || ball.inHole || !course) return false;
@@ -409,6 +415,7 @@
     for (const sp of course.spinners) collideSpinner(s, sp, t, live);
     collideCritters(s, t, live);
     collideDeco(s, live);
+    collideProps(s, live);
     if (live) collideGhosts(s);
     if (rimCollide(s, live)) { const k = Math.max(0, 1 - 1.5 * dt); s.vx *= k; s.vz *= k; }
     if (s.inHole && s.y < course.hole.y - 0.06) return 'hole';
