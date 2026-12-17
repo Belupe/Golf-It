@@ -310,11 +310,16 @@
       const gr = gradAt(c), sloped = gr[0] !== 0 || gr[1] !== 0;
       if (sloped) { s.vx -= gravity * 0.72 * gr[0] * dt; s.vz -= gravity * 0.72 * gr[1] * dt; }
       const mu = (sloped ? 0.9 : (FRICTION[c.type] || 2.7)) * friction;
-      const pv = pl ? platVel(pl, t) : null;
+      let pv = pl ? platVel(pl, t) : null;
+      if (c.type === 'belt' && c.bdir) {
+        const belt = [c.bdir[0] * 1.6, c.bdir[1] * 1.6];
+        pv = pv ? [pv[0] + belt[0], pv[1] + belt[1]] : belt;
+      }
       if (pv) { s.vx -= pv[0]; s.vz -= pv[1]; }
       const sp = Math.hypot(s.vx, s.vz);
       if (sp > 0) { const dec = (mu + 0.09 * sp) * dt; if (dec >= sp) { s.vx = 0; s.vz = 0; } else { const k = (sp - dec) / sp; s.vx *= k; s.vz *= k; } }
       if (pv) { s.vx += pv[0]; s.vz += pv[1]; }
+      if (c.type === 'mud' && Math.hypot(s.vx, s.vz) < 0.8) s.vx = s.vz = 0;
       if (c.type === 'boost') { s.vx += c.bdir[0] * 9 * dt; s.vz += c.bdir[1] * 9 * dt; }
       else if (c.type === 'wind') { s.vx += c.bdir[0] * 3.2 * dt; s.vz += c.bdir[1] * 3.2 * dt; }
       else if (c.type === 'jump') { if (s.jumpCell !== c && (s.vx * c.dir[0] + s.vz * c.dir[1]) > 0.4) { s.jumpCell = c; s.vy = 3.7 * jump; s.y += 0.02; s.air = true; onFloor = false; if (live) { Snd.jump(); msEv('jumps'); } } }
@@ -331,6 +336,21 @@
       }
       if (c.type !== 'jump' && c.type !== 'spring') s.jumpCell = null;
       if (c.type !== 'traps') s.trapKey = null;
+      for (const magnet of course.magnets || []) {
+        if (Math.sin(magnet.phase + t * Math.PI * 2 / magnet.period) <= 0) continue;
+        const dx = magnet.x - s.x, dz = magnet.z - s.z, d2 = dx * dx + dz * dz;
+        if (d2 > magnet.r * magnet.r || Math.abs(s.y - magnet.y) > 0.4) continue;
+        const d = Math.sqrt(d2) || 1e-6, a = Math.min(12, magnet.k / Math.max(d2, 0.05));
+        s.vx += dx / d * a * dt; s.vz += dz / d * a * dt;
+      }
+      for (const well of course.wells || []) {
+        const dx = well.x - s.x, dz = well.z - s.z, d2 = dx * dx + dz * dz;
+        if (d2 > well.r * well.r || Math.abs(s.y - well.y) > 0.4) continue;
+        const d = Math.sqrt(d2) || 1e-6;
+        if (d < well.core && Math.hypot(s.vx, s.vz) < 3) return 'fuera';
+        const a = Math.min(16, well.k / Math.max(d2, 0.08));
+        s.vx += dx / d * a * dt; s.vz += dz / d * a * dt;
+      }
     } else if (!onFloor && !inside) s.surface = 'air';
     s.teleCd -= dt;
     const ox = s.x, oz = s.z;

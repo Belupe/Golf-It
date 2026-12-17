@@ -273,7 +273,7 @@
   function paintOf(cos) { const p = PAINTS.find(x => x.id === cos.paint); return (!p || p.custom) ? { id: 'custom', col: cos.color || '#f5f5f5' } : p; }
   function ballMaterial(cos) {
     const p = paintOf(cos), map = paintTexture(p);
-    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(map ? '#ffffff' : p.col), map: map || null, roughness: p.r != null ? p.r : 0.32, metalness: p.m || 0.05, bumpMap: makeTex('ball'), bumpScale: p.m ? 0.01 : 0.03 });
+    const m = new THREE.MeshPhysicalMaterial({ color: new THREE.Color(map ? '#ffffff' : p.col), map: map || null, roughness: p.r != null ? p.r : 0.32, metalness: p.m || 0.05, bumpMap: makeTex('ball'), bumpScale: p.m ? 0.01 : 0.03, clearcoat: 0.65, clearcoatRoughness: 0.2 });
     if (p.em) { m.emissive = new THREE.Color(map ? '#ffffff' : p.col); m.emissiveMap = map || null; m.emissiveIntensity = p.em * (map ? 0.9 : 0.5); }
     return m;
   }
@@ -322,6 +322,7 @@
     if (m.root.parent) m.root.parent.remove(m.root);
     m.root.traverse(o => {
       if (o.isSprite) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      else if (o.isMesh && o.userData.fakeShadow) { o.material.dispose(); o.geometry.dispose(); }
       else if (o.isMesh && (o === m.ball || o.userData.faceShell)) o.material.dispose();
     });
   }
@@ -329,6 +330,8 @@
     const root = new THREE.Group();
     const ball = new THREE.Mesh(BALL_GEO, ballMaterial(cos));
     ball.castShadow = true; root.add(ball);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.22, depthWrite: false }));
+    shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1; shadow.scale.set(9, 9, 1); shadow.renderOrder = 1; shadow.userData.fakeShadow = true; root.add(shadow);
     const deco = new THREE.Group(); root.add(deco);
     const hat = buildHat(cos.hat || 'none'); deco.add(hat);
     const acc = buildAcc(cos.acc || 'none'); deco.add(acc);
@@ -339,7 +342,15 @@
       fm.renderOrder = 2; fm.userData.faceShell = true; deco.add(fm);
     }
     root.scale.setScalar(r);
-    return { root, ball, deco, hat, acc };
+    return { root, ball, shadow, radius: r, deco, hat, acc };
+  }
+  function placeBallShadow(model, x, y, z, floorY) {
+    if (!model || !model.shadow) return;
+    const radius = model.radius || R, altitude = Math.max(0, y - floorY);
+    model.shadow.position.set(0, (floorY - y + 0.012) / radius, 0);
+    const size = 9 + Math.min(20, altitude * 8);
+    model.shadow.scale.set(size, size, 1);
+    model.shadow.material.opacity = 0.22 / (1 + altitude * 0.7);
   }
   // miniaturas 3D de la tienda: la bola tal como quedaría con ese objeto puesto
   let thumbR = null, thumbScene = null, thumbCam = null, thumbBusy = false;

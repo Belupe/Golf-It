@@ -1,6 +1,6 @@
   // ================================================================ estado de juego
   const ghosts = new Map();
-  let course = null, courseGroup = null, dyn = { movers: [], doors: [], spinners: [], flags: [] }, fogBase = 0, propGroups = [], skyDome = null;
+  let course = null, courseGroup = null, dyn = { movers: [], doors: [], spinners: [], flags: [], fields: [] }, fogBase = 0, propGroups = [], skyDome = null;
   const disposables = [];
   const track = (o) => { disposables.push(o); return o; };
   let player = null;
@@ -12,10 +12,10 @@
   const cam = { yaw: 0, pitch: 0.5, dist: 4.4, mode: 'follow', free: false, target: new THREE.Vector3(), orbit: 0, intro: 0, introFrom: new THREE.Vector3() };
   const aim = { angle: 0, power: 0.5, dragging: false, dragPower: 0, dirty: true };
   const MAX_SPEED = 8.6, MIN_SPEED = 1.0;
-  const FRICTION = { grass: 2.7, sand: 7.5, ice: 0.5, boost: 2.0, wind: 2.5, jump: 2.4, tele: 2.7, teleout: 2.7, water: 2.7, pit: 2.7, traps: 2.7, bridge: 2.9, spring: 2.4, plat: 2.8 };
+  const FRICTION = { grass: 2.7, sand: 7.5, ice: 0.5, boost: 2.0, wind: 2.5, jump: 2.4, tele: 2.7, teleout: 2.7, water: 2.7, pit: 2.7, traps: 2.7, bridge: 2.9, spring: 2.4, plat: 2.8, belt: 2.7, mud: 10 };
   const R = G.BALL_R;
-  const TYPE_COL = { sand: '#e8cf92', ice: '#e3f5ff', water: '#2f8fd8', jump: '#ffb04a', bridge: '#b9844b', spring: '#8be36a' };
-  const SPECIAL = { sand: 1, ice: 1, water: 1, jump: 1, tele: 1, teleout: 1, bridge: 1, spring: 1 };
+  const TYPE_COL = { sand: '#e8cf92', ice: '#e3f5ff', water: '#2f8fd8', jump: '#ffb04a', bridge: '#b9844b', spring: '#8be36a', belt: '#3e95a8', mud: '#59402f' };
+  const SPECIAL = { sand: 1, ice: 1, water: 1, jump: 1, tele: 1, teleout: 1, bridge: 1, spring: 1, belt: 1, mud: 1 };
   const TRAP_OFFS = [[-0.24, -0.22], [0.24, 0.02], [-0.06, 0.28]];
   let oceanY = G.BASE_Y - 0.22, groundY = -999;
 
@@ -23,7 +23,7 @@
     if (courseGroup) { scene.remove(courseGroup); courseGroup = null; }
     for (const o of disposables) { try { o.dispose(); } catch (e) { } }
     disposables.length = 0; waterMats.length = 0;
-    dyn = { movers: [], doors: [], spinners: [], flags: [], plats: [], critters: [] };
+    dyn = { movers: [], doors: [], spinners: [], flags: [], plats: [], critters: [], fields: [] };
     for (const g of ghosts.values()) if (g.model) { disposeBallModel(g.model); g.model = null; }
   }
 
@@ -40,6 +40,8 @@
     if (theme.stars) { hemi.color.set('#9aa8d8'); hemi.groundColor.set('#2a2f4a'); hemi.intensity = 1.0; }
     else { hemi.color.set(theme.sky); hemi.groundColor.set(theme.env === 'ocean' ? theme.water : (theme.ground || theme.side)); hemi.intensity = 0.45; }
     sun.position.set(cx + ext * 0.9, ext * 1.5 + 6, cz + ext * 0.5); sun.target.position.set(cx, 0, cz);
+    const shadowSize = save.set.quality === 'alta' ? 2048 : 1024;
+    sun.shadow.mapSize.set(shadowSize, shadowSize); sun.shadow.needsUpdate = true;
     sun.shadow.camera.left = -ext; sun.shadow.camera.right = ext; sun.shadow.camera.top = ext; sun.shadow.camera.bottom = -ext;
     sun.shadow.camera.near = 1; sun.shadow.camera.far = ext * 4 + 20; sun.shadow.camera.updateProjectionMatrix();
     sun.intensity = theme.stars ? 2.2 : 2.4; sun.color.set(theme.stars ? '#dde3ff' : '#fff2dc');
@@ -86,6 +88,8 @@
     for (const cell of c.cells.values()) {
       let tex = null, rot = 0;
       if (cell.type === 'boost') { tex = 'boost'; rot = Math.atan2(-cell.bdir[0], -cell.bdir[1]); }
+      else if (cell.type === 'belt') { tex = 'belt'; rot = Math.atan2(-cell.bdir[0], -cell.bdir[1]); }
+      else if (cell.type === 'mud') tex = 'mud';
       else if (cell.type === 'wind') { tex = 'wind'; rot = Math.atan2(-cell.bdir[0], -cell.bdir[1]); }
       else if (cell.type === 'jump') tex = 'jump';
       else if (cell.type === 'spring') { tex = 'spring'; rot = Math.atan2(-cell.dir[0], -cell.dir[1]); }
@@ -98,6 +102,24 @@
         const wm = new THREE.Mesh(geo('circle', 0.36), makeWaterMat(theme.water || '#2a8fe0', 2)); wm.rotation.x = -Math.PI / 2; wm.position.set(cell.i + 0.5, cell.h0 + 0.008, cell.j + 0.5); courseGroup.add(wm);
       }
       if (cell.type === 'traps') for (const o of TRAP_OFFS) { const m = new THREE.Mesh(geo('plane', 0.26, 0.26), overlayMat('trap')); m.rotation.x = -Math.PI / 2; m.position.set(cell.i + 0.5 + o[0], cell.h0 + 0.006, cell.j + 0.5 + o[1]); courseGroup.add(m); }
+    }
+    for (const magnet of c.magnets || []) {
+      const group = new THREE.Group(); group.position.set(magnet.x, magnet.y + 0.012, magnet.z);
+      const metal = new THREE.Mesh(geo('torus', 0.22, 0.055), track(new THREE.MeshStandardMaterial({ color: '#e53935', metalness: 0.7, roughness: 0.3 })));
+      metal.rotation.x = Math.PI / 2;
+      const field = new THREE.Mesh(geo('torus', magnet.r, 0.025, 48), new THREE.MeshBasicMaterial({ color: '#ff5252', transparent: true, opacity: 0.14, depthWrite: false }));
+      field.rotation.x = Math.PI / 2;
+      group.add(metal, field); courseGroup.add(group); dyn.fields.push({ kind: 'magnet', data: magnet, group, metal, field });
+    }
+    for (const well of c.wells || []) {
+      const group = new THREE.Group(); group.position.set(well.x, well.y + 0.01, well.z);
+      const core = new THREE.Mesh(geo('circle', 0.34), new THREE.MeshBasicMaterial({ color: '#080511' }));
+      core.rotation.x = -Math.PI / 2;
+      const swirl = new THREE.Mesh(geo('torus', 0.5, 0.12, 40), new THREE.MeshBasicMaterial({ color: '#8e58ff', transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+      swirl.rotation.x = -Math.PI / 2;
+      const range = new THREE.Mesh(geo('torus', well.r, 0.02, 48), new THREE.MeshBasicMaterial({ color: '#b388ff', transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
+      range.rotation.x = -Math.PI / 2; group.add(core, swirl, range); courseGroup.add(group);
+      dyn.fields.push({ kind: 'well', group, swirl, data: well });
     }
     { const s = c.start; const m = new THREE.Mesh(geo('plane', 1, 1), overlayMat('startShade')); m.rotation.x = -Math.PI / 2; m.position.set(Math.floor(s.x) + 0.5, s.y + 0.004, Math.floor(s.z) + 0.5); courseGroup.add(m); }
     const cup = new THREE.Mesh(geo('plane', G.HOLE_R * 2 / 0.92, G.HOLE_R * 2 / 0.92), overlayMat('cup')); cup.rotation.x = -Math.PI / 2; cup.position.set(c.hole.x, c.hole.y + 0.006, c.hole.z); courseGroup.add(cup);

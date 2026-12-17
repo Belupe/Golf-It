@@ -15,7 +15,7 @@ Navegador                                        Servidor propio (Node.js nativo
 ```
 
 - **Sin framework ni bundler.** Es JavaScript normal. `herramientas/orden.txt` dice en qué orden se pegan los archivos.
-- **`00-generacion-hoyos.js`** es global y no tiene estado. Exporta `G` (constantes: `G.TOTAL` = 2700 hoyos, mundos y campos), `THEMES`, `generateHole(n)`, `generateDaily()`, `generateCourse()` y `heightAtPoint()`. Es **determinista**: el mismo `n` da siempre el mismo hoyo. `00b-progresion-carrera.js` añade reglas físicas por mundo y acelera gradualmente los obstáculos móviles entre campos, sin cambiar semillas, trazados ni marcas guardadas.
+- **`00-generacion-hoyos.js`** es global y no tiene estado. Exporta `G` (constantes: `G.TOTAL` = 2700 hoyos, mundos y campos), `THEMES`, `generateHole(n)`, `generateDaily()`, `generateCourse()` y `heightAtPoint()`. `00b-progresion-carrera.js` genera la carrera con una mecánica insignia por mundo, papeles de hoyo y selección determinista entre diseños candidatos; los retos diarios y los hoyos de comunidad mantienen el generador base. La versión de progresión queda en `course.progVersion`.
 - **`01`…`27`** forman una IIFE `(function(){ 'use strict'; … })();` partida en archivos. Todo comparte ámbito: una función declarada en `22-editor.js` se puede usar en `16-menu.js`. Gracias al *hoisting* de `function` el orden importa poco, pero las `const` y `let` sí tienen que estar declaradas antes de usarse al cargar (TDZ).
 - **`API`** (en `01`) apunta a `location.origin + '/api'` cuando el juego se sirve por http(s) (la web publicada o `npm run dev`) y a `https://golfit.belucm.me/api` al abrir el archivo suelto (`file://`). Se puede forzar con `?api=URL`.
 
@@ -40,17 +40,20 @@ Navegador                                        Servidor propio (Node.js nativo
 ```js
 {
   name, coins, xp, level,
-  holes: { "151": { st: 3, b: 4 } },        // estrellas y mejor marca por hoyo de la carrera
+  progressionVersion: 3,
+  holes: { "151": { st: 3, s: 4 } },        // estrellas y mejor marca por hoyo de la carrera
   owned: { hat: [...ids], face: [...], trail: [...], paint: [...] },
   eq:    { hat, face, trail, paint },       // lo que lleva puesto
   colors: { ball, trailA, trailB },
-  set:   { sound, music, vol, sens, control, quality, ... },   // ajustes
+  set:   { sound, music, vol, sens, control, quality, guide, vibration, reduceMotion, ... },
   ms:    { ... },                           // misiones (contadores en ms.cnt)
   friends: [códigos], pid, ptoken, pcode,   // identidad social
   editor: [...], edDraft,                   // hoyos del editor
   savedAt                                   // marca de tiempo para sincronizar la cuenta
 }
 ```
+
+Al migrar un guardado anterior, se conservan estrellas, monedas, desbloqueos y objetos; se eliminan únicamente las mejores puntuaciones de carrera incompatibles con los nuevos trazados.
 
 `normSave()` en `04-guardado.js` completa las partidas antiguas con los valores por defecto. **Si añades un campo nuevo, ponlo en `defaults`** para que las partidas que ya existen lo reciban.
 
@@ -79,7 +82,7 @@ En la consola del navegador, `window.HOYO2000` deja ver `save`, `estado()`, `loa
 
 ## Multijugador (WebSocket)
 
-El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `Room`. Mensajes `{t: ...}`:
+El cliente se conecta a `/api/ws?room=CODIGO&prog=3`. Las salas viven en el servidor Node.js; la versión de progresión evita emparejar clientes que generarían hoyos distintos. Mensajes `{t: ...}`:
 
 | t | Sentido | Qué es |
 |---|---|---|
@@ -94,7 +97,7 @@ El cliente se conecta a `/api/ws?room=CODIGO`. Cada sala es un Durable Object `R
 | `st` | cliente → sala → todos (en el paquete `b`) | ping y FPS de cada jugador, para el marcador |
 | `bump` | cliente → sala → un jugador | mi bola ha chocado con la de `to`: le llega `{id, vx, vz}` |
 | `chat`, `again` | | chat y revancha |
-| `welcome` | sala → cliente | tu `id` en la sala y `v`, la versión de la web; si no coincide con la del juego, la página se recarga sola y vuelve a la sala |
+| `welcome` | sala → cliente | tu `id`, `v` (versión web) y `prog` (progresión); si el protocolo de hoyos no coincide, se rechaza la conexión |
 | `b` | sala → clientes | paquete con las últimas `pos` y `aim` de cada jugador, 20 veces por segundo (el juego ignora las suyas) |
 | `state` | sala → clientes | estado completo de la sala (jugadores, fase) |
 | `begin`, `end`, `left`, `error` | sala → clientes | empieza un hoyo, acaba la partida, alguien se va, error |
@@ -122,7 +125,9 @@ Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
 - **Encima de muros y bloques.** Si la bola acaba encima, cuenta como suelo: rueda con rozamiento y se puede parar ahí.
 - **Reloj común en línea.** `begin` y `state` llevan `t0`, la hora del servidor al empezar el hoyo. Cada cliente calcula la diferencia entre su reloj y el del servidor con el latido, y mueve las puertas, aspas, péndulos, molinos y plataformas con ese tiempo común (`net.sharedTime()`). Así todos las ven en la misma posición.
 - **Física de carrera por mundo.** La gravedad, el rozamiento, los rebotes y los saltos se ajustan mediante `course.physics`; `integrate()` aplica los mismos valores a la bola del jugador, las simulaciones del piloto y los robots. Las reglas salen del número del hoyo, por lo que todos los clientes obtienen los mismos valores y el reloj sincronizado mantiene alineados los obstáculos móviles.
-- **Robots simultáneos.** En «Contra robots», cada robot mantiene su propio estado de bola y avanza con `integrate()` en pasos de 1/120 s; el juego limita la cantidad de pasos por fotograma. Después de terminar, se puede acelerar el reloj de la ronda mientras se espera a los robots.
+- **Mecánicas nuevas.** Las cintas impulsan la bola con rozamiento relativo, el barro frena los golpes suaves, los imanes atraen durante su fase activa y los pozos generan una fuerza de caída. La física, las simulaciones del piloto y los robots comparten estos efectos.
+- **Robots simultáneos.** Cada robot mantiene su propia bola y planifica dirección/potencia con el mismo integrador. La búsqueda mira también una alternativa de segundo golpe y se reparte en un presupuesto por fotograma para evitar congelar la interfaz.
+- **Ayudas sensoriales.** La guía de trayectoria se activa en Ajustes; la vibración y la reducción de movimiento se pueden desactivar. El golpe usa atenuación temporal de música, temblor de cámara y compresión visual de la bola.
 - **Entrar a mitad de partida.** Quien entra con un hoyo empezado (también en las partidas públicas) lo ve como espectador y juega desde el siguiente. No hace esperar a nadie, y el hoyo que se pierde le cuenta como el peor resultado de ese hoyo + 1.
 - **Agujeros trampa.** Despacio, la bola se cae. Rápido, pasa por encima, pero el borde la frena entre un 12 % y un 26 % y da un saltito.
 - **Sala.** Un jugador que no manda nada en 20 s (móvil bloqueado, sin red) no hace esperar a los demás para acabar el hoyo.

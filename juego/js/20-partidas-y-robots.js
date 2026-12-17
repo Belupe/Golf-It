@@ -169,6 +169,53 @@
   function robotState(c) {
     return { x: c.start.x, y: c.start.y + R, z: c.start.z, vx: 0, vy: 0, vz: 0, air: false, teleCd: 0, jumpCell: null, movingTime: 0, inHole: false, surface: 'grass' };
   }
+  function* planRobotShot(rb, from, t0) {
+    if (auto.fieldFor !== course) auto.buildField();
+    const skill = rb.p.skill || 0.5, angles = skill >= 0.8 ? 56 : (skill >= 0.5 ? 40 : 28);
+    const powers = skill >= 0.8 ? [0.05, 0.09, 0.15, 0.23, 0.34, 0.48, 0.65, 0.84, 0.98] :
+      skill >= 0.5 ? [0.06, 0.12, 0.21, 0.33, 0.49, 0.68, 0.88] : [0.08, 0.18, 0.32, 0.5, 0.72, 0.92];
+    const base = Math.atan2(course.hole.x - from.x, course.hole.z - from.z), candidates = [];
+    for (let a = 0; a < angles; a++) for (const pow of powers) {
+      const ang = base + a / angles * TAU, r = auto.score(from, ang, pow, t0);
+      candidates.push({ ang, pow, v: r.v, r: r.r }); yield;
+      if (r.v === 0 && skill >= 0.9) return candidates[candidates.length - 1];
+    }
+    candidates.sort((a, b) => a.v - b.v);
+    const distinct = [], seen = new Set();
+    for (const c of candidates) {
+      if (c.r.ev) continue;
+      const key = ckey(Math.floor(c.r.s.x * 2), Math.floor(c.r.s.z * 2));
+      if (seen.has(key)) continue;
+      seen.add(key); distinct.push(c);
+      if (distinct.length >= (skill >= 0.8 ? 3 : 4)) break;
+    }
+    if (!distinct.length) return candidates[0];
+    const nextPowers = [0.08, 0.18, 0.32, 0.5, 0.72, 0.92], nextAngles = skill >= 0.8 ? 16 : 10;
+    for (const c of distinct) {
+      if (c.v === 0) { c.total = 0; continue; }
+      const second = { x: c.r.s.x, y: c.r.s.y, z: c.r.s.z };
+      const nextBase = Math.atan2(course.hole.x - second.x, course.hole.z - second.z), nextTime = t0 + c.r.s.movingTime + 1.4;
+      let best = Infinity;
+      for (let a = 0; a < nextAngles; a++) for (const pow of nextPowers) {
+        best = Math.min(best, auto.score(second, nextBase + a / nextAngles * TAU, pow, nextTime).v);
+        yield;
+      }
+      c.total = 1 + best;
+    }
+    distinct.sort((a, b) => a.total - b.total || a.v - b.v);
+    const options = distinct.slice(0, skill >= 0.8 ? 1 : (skill >= 0.5 ? 2 : 4));
+    return options[Math.floor(Math.pow(Math.random(), skill >= 0.8 ? 3.2 : 1.3) * options.length)];
+  }
+  function launchRobot(rb, shot) {
+    const wobble = (1 - rb.p.skill) * 0.05;
+    const angle = shot.ang + (Math.random() - 0.5) * wobble;
+    const power = clamp(shot.pow * (1 + (Math.random() - 0.5) * wobble), 0.03, 1);
+    const speed = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
+    rb.from = { x: rb.st.x, y: rb.st.y, z: rb.st.z };
+    rb.st.vx = Math.sin(angle) * speed; rb.st.vz = Math.cos(angle) * speed;
+    rb.st.vy = 0; rb.st.air = false; rb.st.movingTime = 0; rb.moving = true; rb.strokes++;
+    rb.job = null; rb.thinking = false;
+  }
   function robotsStart(c) {
     const bots = match.players.filter(p => p.bot);
     match.robots = bots.map((p, i) => {
@@ -176,7 +223,7 @@
       scene.add(model.root);
       const tag = nameTag('🤖 ' + p.name, '#b3e5fc'); tag.position.y = 2.4; model.root.add(tag);
       const st = robotState(c); model.root.position.set(st.x, st.y, st.z);
-      return { p, st, model, tag, strokes: 0, moving: false, done: false, wait: 0.8 + i * 0.55, from: null };
+      return { p, st, model, tag, strokes: 0, moving: false, done: false, wait: 0.8 + i * 0.55, from: null, job: null, thinking: false };
     });
     match.robotAcc = 0; match.robotTime = simTime;
     match.humanFinished = false;
@@ -223,18 +270,25 @@
         else {
           if (rb.strokes >= course.par + 5) { robotFinished(rb); continue; }
           const from = { x: rb.st.x, y: rb.st.y, z: rb.st.z };
-          const shot = botShot(rb.p, from);
-          const wobble = (1 - rb.p.skill) * 0.055;
-          const angle = shot.ang + (Math.random() - 0.5) * wobble;
-          const power = clamp(shot.pow * (1 + (Math.random() - 0.5) * wobble), 0.03, 1);
-          const speed = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
-          rb.from = from; rb.st.vx = Math.sin(angle) * speed; rb.st.vz = Math.cos(angle) * speed;
-          rb.st.vy = 0; rb.st.air = false; rb.st.movingTime = 0; rb.moving = true; rb.strokes++;
+          if (!rb.job) { rb.job = planRobotShot(rb, from, match.robotTime + 0.8); rb.thinking = true; }
         }
       }
       match.robotTime += FIXED;
     }
-    for (const rb of match.robots) if (rb.model && !rb.done) rb.model.root.position.set(rb.st.x, rb.st.y, rb.st.z);
+    const thinkDeadline = performance.now() + 4;
+    for (const rb of match.robots) {
+      if (!rb.job || rb.done || rb.moving) continue;
+      while (performance.now() < thinkDeadline) {
+        const next = rb.job.next();
+        if (next.done) { if (next.value) launchRobot(rb, next.value); else { rb.job = null; rb.thinking = false; rb.wait = 0.3; } break; }
+      }
+      if (performance.now() >= thinkDeadline) break;
+    }
+    for (const rb of match.robots) if (rb.model && !rb.done) {
+      rb.model.root.position.set(rb.st.x, rb.st.y, rb.st.z);
+      const cell = cellAt(rb.st.x, rb.st.z);
+      placeBallShadow(rb.model, rb.st.x, rb.st.y, rb.st.z, cell ? heightAtPoint(cell, rb.st.x, rb.st.z) : rb.st.y - R);
+    }
     if (steps > 24) match.robotAcc = 0;
   }
   function finishSimultaneousRound() {

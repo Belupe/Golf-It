@@ -4,7 +4,8 @@ Minigolf en 3D que se juega en el navegador, tanto en el ordenador como en el m�
 
 - carrera por campos de 9 hoyos, tienda de gorros, caras, estelas y pinturas para la bola;
 - partidas contra robots y multijugador en línea por salas;
-- carrera con físicas que varían según el mundo y partidas contra robots simultáneas;
+- carrera procedural por roles y mecánicas, con física propia en cada mundo (cintas, barro, imanes, gravedad baja y pozos);
+- robots simultáneos con planificación de tiros distribuida entre fotogramas;
 - editor de hoyos y hoyos de la comunidad;
 - misiones, torneo semanal, ranking, amigos y retos;
 - cuenta opcional (usuario y contraseña) para tener la partida en varios dispositivos;

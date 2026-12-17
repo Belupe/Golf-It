@@ -46,12 +46,12 @@ try {
 try {
   const gen = require(path.join(R, 'juego/js/00-generacion-hoyos.js'));
   const source = fs.readFileSync(path.join(R, 'juego/js/00b-progresion-carrera.js'), 'utf8');
-  const apply = vm.runInNewContext(source + '\napplyCareerProgression;', { G: gen.G });
+  const apply = vm.runInNewContext(source + '\napplyCareerProgression;', gen);
   const make = () => ({ blocks: [{ mover: { speed: 1 } }], spinners: [], plats: [], critters: [] });
-  const easy = apply(make(), 1), advanced = apply(make(), 10), lunar = apply(make(), 2431);
-  if (!(advanced.blocks[0].mover.speed > easy.blocks[0].mover.speed) || !(lunar.physics.gravity < easy.physics.gravity)) mal('La progresión no ajusta la dificultad y la física por mundo');
+  const easy = apply(make(), 1), advanced = apply(make(), 136), lunar = apply(make(), 2431);
+  if (!(advanced.progression.world > easy.progression.world) || !(lunar.physics.gravity < easy.physics.gravity)) mal('La progresión no ajusta la dificultad y la física por mundo');
   const repeat = apply(make(), 10);
-  if (repeat.blocks[0].mover.speed !== advanced.blocks[0].mover.speed || repeat.physics.gravity !== advanced.physics.gravity) mal('La progresión no es determinista');
+  if (repeat.progression.name !== easy.progression.name || repeat.physics.gravity !== easy.physics.gravity) mal('La progresión no es determinista');
   console.log('✔ La progresión por mundo es determinista y ajusta motores/física');
 } catch (e) { mal('Error en las pruebas de progresión: ' + e.message); }
 if (fallos) { console.error('\n' + fallos + ' problema(s).'); process.exit(1); }

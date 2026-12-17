@@ -1,6 +1,6 @@
   // ================================================================ sonido y música
   const Snd = {
-    ctx: null, roll: null, rollGain: null, master: null, music: null, musicTimer: null, step: 0,
+    ctx: null, roll: null, rollGain: null, master: null, music: null, musicTimer: null, step: 0, nextNoteTime: 0, duckToken: 0,
     init() {
       if (!this.ctx) {
         try {
@@ -19,18 +19,39 @@
       }
       if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
     },
-    applyVol() { if (!this.ctx) return; this.master.gain.value = save.set.sound ? save.set.vol : 0; this.music.gain.value = save.set.music ? save.set.mvol * 0.25 : 0; },
+    applyVol() {
+      if (!this.ctx) return;
+      const t = this.ctx.currentTime;
+      this.master.gain.setTargetAtTime(save.set.sound ? save.set.vol : 0, t, 0.025);
+      this.music.gain.setTargetAtTime(save.set.music ? save.set.mvol * 0.25 : 0, t, 0.04);
+    },
     startMusic() {
       if (this.musicTimer) return;
       const chords = [[60, 64, 67, 71], [57, 60, 64, 67], [65, 69, 72, 76], [62, 65, 69, 72]];
+      this.nextNoteTime = this.ctx.currentTime + 0.05;
       this.musicTimer = setInterval(() => {
-        if (!save.set.music || !this.ctx || document.hidden) return;
-        const ch = chords[Math.floor(this.step / 8) % chords.length], t = this.ctx.currentTime;
-        const note = ch[this.step % 4] + (this.step % 8 >= 4 ? 12 : 0);
-        this.pluck(440 * Math.pow(2, (note - 69) / 12), t, 0.5, 0.5);
-        if (this.step % 8 === 0) this.pluck(440 * Math.pow(2, (ch[0] - 81) / 12), t, 1.8, 0.6);
-        this.step++;
-      }, 300);
+        if (!this.ctx) return;
+        if (!save.set.music || document.hidden) { this.nextNoteTime = this.ctx.currentTime + 0.05; return; }
+        const horizon = this.ctx.currentTime + 0.12;
+        while (this.nextNoteTime < horizon) {
+          const ch = chords[Math.floor(this.step / 8) % chords.length], t = this.nextNoteTime;
+          const note = ch[this.step % 4] + (this.step % 8 >= 4 ? 12 : 0);
+          this.pluck(440 * Math.pow(2, (note - 69) / 12), t, 0.5, 0.5);
+          if (this.step % 8 === 0) this.pluck(440 * Math.pow(2, (ch[0] - 81) / 12), t, 1.8, 0.6);
+          this.step++; this.nextNoteTime += 0.3;
+        }
+      }, 25);
+    },
+    duckMusic() {
+      if (!this.ctx || !this.music || !save.set.music) return;
+      const token = ++this.duckToken, t = this.ctx.currentTime, base = save.set.mvol * 0.25;
+      this.music.gain.cancelScheduledValues(t);
+      this.music.gain.setTargetAtTime(base * 0.28, t, 0.012);
+      setTimeout(() => {
+        if (token !== this.duckToken || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        this.music.gain.setTargetAtTime(save.set.music ? save.set.mvol * 0.25 : 0, now, 0.08);
+      }, 180);
     },
     pluck(freq, t, dur, vol) {
       try {
@@ -44,7 +65,7 @@
       if (!this.rollGain) return;
       const target = (!save.set.sound || speed < 0.05) ? 0 : clamp(speed * 0.045, 0, 0.3);
       this.rollGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.05);
-      if (this.roll) this.roll.frequency.setTargetAtTime(surface === 'sand' ? 300 : (surface === 'ice' ? 1400 : 650), this.ctx.currentTime, 0.1);
+      if (this.roll) this.roll.frequency.setTargetAtTime(surface === 'sand' || surface === 'mud' ? 300 : (surface === 'ice' ? 1400 : (surface === 'belt' ? 900 : 650)), this.ctx.currentTime, 0.1);
     },
     tone(freq, dur, type, vol, slide) {
       if (!save.set.sound || !this.ctx) return;
@@ -66,7 +87,7 @@
         s.buffer = buf; g.gain.value = vol || 0.2; s.connect(f); f.connect(g); g.connect(this.master); s.start();
       } catch (e) { }
     },
-    hit(p) { this.noise(0.06, 0.15 + 0.3 * p, 3000 + 3000 * p); this.tone(140 + 260 * p, 0.05, 'triangle', 0.1); },
+    hit(p) { this.duckMusic(); this.noise(0.06, 0.15 + 0.3 * p, 3000 + 3000 * p); this.tone(140 + 260 * p, 0.05, 'triangle', 0.1); },
     wall(v) { this.noise(0.05, clamp(0.04 + v * 0.04, 0.04, 0.25), 900); this.tone(95, 0.05, 'sine', clamp(0.03 + v * 0.03, 0.03, 0.15)); },
     bumper() { this.tone(880, 0.12, 'square', 0.1, 440); this.noise(0.04, 0.1, 2000); },
     water() { this.noise(0.45, 0.3, 1200); this.tone(260, 0.3, 'sine', 0.1, 70); },

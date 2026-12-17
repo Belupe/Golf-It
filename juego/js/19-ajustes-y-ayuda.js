@@ -34,6 +34,9 @@
       <div class="set">⛳ Controles de golpe <select id="sCtl"><option value="drag">Arrastrar y soltar</option><option value="push">Apuntar y empujar</option></select></div>
       <div class="set">📱 Calidad <select id="sQ"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></div>
       <div class="set">🌗 Sombras <input type="checkbox" id="sSh" ${s.shadows ? 'checked' : ''}></div>
+      <div class="set">〰️ Guía de trayectoria <input type="checkbox" id="sGuide" ${s.guide ? 'checked' : ''}></div>
+      <div class="set">📳 Vibración <input type="checkbox" id="sVibration" ${s.vibration ? 'checked' : ''}></div>
+      <div class="set">♿ Reducir movimiento <input type="checkbox" id="sReduceMotion" ${s.reduceMotion ? 'checked' : ''}></div>
       <div class="set">💡 Consejos <input type="checkbox" id="sHt" ${s.hints ? 'checked' : ''}></div>
       <div class="set">💾 Copia de seguridad <span><button class="gbtn dark" id="saveExport">Extraer datos</button> <button class="gbtn dark" id="saveImport">Importar</button></span></div>
       <input id="saveFile" type="file" accept="application/json,.json" hidden>
@@ -47,6 +50,9 @@
     $('#sCtl').onchange = (e) => { s.control = e.target.value; persist(); };
     $('#sQ').onchange = (e) => { s.quality = e.target.value; applyQuality(); persist(); };
     $('#sSh').onchange = (e) => { s.shadows = e.target.checked; applyQuality(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); persist(); };
+    $('#sGuide').onchange = (e) => { s.guide = e.target.checked; aim.dirty = true; persist(); };
+    $('#sVibration').onchange = (e) => { s.vibration = e.target.checked; persist(); };
+    $('#sReduceMotion').onchange = (e) => { s.reduceMotion = e.target.checked; if (s.reduceMotion) cam.shake = 0; persist(); };
     $('#sHt').onchange = (e) => { s.hints = e.target.checked; persist(); };
     $('#saveExport').onclick = exportSave;
     $('#saveImport').onclick = () => $('#saveFile').click();

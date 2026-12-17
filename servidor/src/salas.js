@@ -8,9 +8,9 @@ const AUSENTE_MS = +process.env.HOYO_AUSENTE_MS || 20000;  // un jugador que no 
 let BUILD = '';            // versión de la web que sirve el servidor (dist/version.json)
 export function setBuild(v) { BUILD = v || ''; }
 
-export function getRoom(nombre) {
+export function getRoom(nombre, protocolVersion = 1) {
   let r = salas.get(nombre);
-  if (!r) { r = new Room(nombre); salas.set(nombre, r); }
+  if (!r) { r = new Room(nombre, protocolVersion); salas.set(nombre, r); }
   return r;
 }
 export const salasAbiertas = () => salas.size;
@@ -23,20 +23,21 @@ setInterval(() => {
 
 // ---------------------------------------------------------------- Lobby: emparejamiento rápido
 let salaPublica = null;
-export function quick() {
+export function quick(protocolVersion = 1) {
+  protocolVersion = Math.max(1, Math.min(20, Math.round(+protocolVersion || 1)));
   const r = salaPublica && salas.get(salaPublica);
   // sala pública con hueco: en el vestíbulo, o ya jugando (quien entra espera y juega desde el siguiente hoyo)
-  if (r && r.phase !== 'end' && r.socks.size < MAX_PLAYERS && Date.now() - r.created < 30 * 60 * 1000 && (r.phase === 'lobby' || r.idx + 1 < r.holes.length)) return { room: salaPublica, public: true };
+  if (r && r.protocolVersion === protocolVersion && r.phase !== 'end' && r.socks.size < MAX_PLAYERS && Date.now() - r.created < 30 * 60 * 1000 && (r.phase === 'lobby' || r.idx + 1 < r.holes.length)) return { room: salaPublica, public: true };
   do salaPublica = 'P' + code(); while (salas.has(salaPublica));
-  const nueva = getRoom(salaPublica); nueva.public = true;
+  const nueva = getRoom(salaPublica, protocolVersion); nueva.public = true;
   return { room: salaPublica, public: true };
 }
 
 // ---------------------------------------------------------------- Room
 export class Room {
-  constructor(room) {
+  constructor(room, protocolVersion = 1) {
     this.socks = new Map();      // id -> {ws, p}
-    this.phase = 'lobby'; this.room = room; this.public = room.startsWith('P'); this.created = this.touched = Date.now();
+    this.phase = 'lobby'; this.room = room; this.protocolVersion = protocolVersion; this.public = room.startsWith('P'); this.created = this.touched = Date.now();
     this.hostId = null; this.holes = []; this.idx = 0; this.nextId = 1;
     this.holeDeadline = 0; this.autoStartAt = 0; this.timer = null;
     this.pend = new Map(); this.flushT = null;
@@ -58,8 +59,13 @@ export class Room {
     for (const s of this.socks.values()) if (s.ws.readyState === 1) { try { s.ws.send(m); } catch (e) { } }
   }
   // un jugador entra con su WebSocket (librería «ws»)
-  join(ws) {
+  join(ws, protocolVersion = 1) {
     this.touched = Date.now();
+    if (this.protocolVersion !== protocolVersion) {
+      this.send(ws, { t: 'error', msg: 'Esta sala usa una versión distinta del generador de hoyos. Actualiza el juego o crea otra sala.' });
+      ws.close(1000, 'version mismatch');
+      return;
+    }
     if (this.socks.size >= MAX_PLAYERS) {
       this.send(ws, { t: 'error', msg: 'La sala está llena' });
       ws.close(1000, 'full');
@@ -83,7 +89,7 @@ export class Room {
     });
     const bye = () => this.leave(id);
     ws.on('close', bye); ws.on('error', bye);
-    this.send(ws, { t: 'welcome', id, v: BUILD });
+    this.send(ws, { t: 'welcome', id, v: BUILD, prog: this.protocolVersion });
   }
   players() { return [...this.socks.values()].map(s => s.p); }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch (e) { } }

@@ -31,6 +31,16 @@
       camera.position.copy(cam.introFrom).lerp(want, e);
       camera.lookAt(lerp(cx, cam.target.x, e), lerp(cy, cam.target.y, e), lerp(cz, cam.target.z, e));
     } else { camera.position.lerp(want, state === 'play' ? 1 : k); camera.lookAt(cam.target); }
+    if (cam.shake > 0) {
+      if (save.set.reduceMotion) cam.shake = 0;
+      else {
+        const amount = cam.shake;
+        camera.position.x += (Math.random() - 0.5) * amount;
+        camera.position.y += (Math.random() - 0.5) * amount;
+        camera.position.z += (Math.random() - 0.5) * amount;
+        cam.shake = Math.max(0, amount - dt * 0.45);
+      }
+    }
     if (scene.fog) scene.fog.density = fogBase * clamp(6 / dist, 0.3, 1);
     for (const pg of propGroups) { const ddx = pg.position.x - camera.position.x, ddz = pg.position.z - camera.position.z; pg.visible = (ddx * ddx + ddz * ddz) > 2.6; }
     if (skyDome) skyDome.position.set(camera.position.x, 0, camera.position.z);
@@ -51,6 +61,14 @@
       hemi.intensity = 0.18 + daylight * 0.34;
     }
     for (const w of waterMats) w.uniforms.uTime.value = simTime;
+    for (const f of dyn.fields) {
+      if (f.kind === 'magnet') {
+        const active = Math.sin(f.data.phase + simTime * Math.PI * 2 / f.data.period) > 0;
+        f.field.material.opacity = active ? 0.3 + 0.12 * Math.sin(simTime * 10) : 0.06;
+        f.metal.material.emissive.set(active ? '#ef233c' : '#000000');
+        f.group.rotation.y = simTime * 0.35;
+      } else f.swirl.rotation.z = -simTime * 2.2;
+    }
     for (const o of dyn.movers) { const bb = moverBox(o.b, simTime); o.m.position.x = (bb.x0 + bb.x1) / 2; o.m.position.z = (bb.z0 + bb.z1) / 2; }
     for (const o of dyn.doors) { const top = doorTop(o.b, simTime), h = Math.max(0.01, top - o.b.y0); o.m.scale.y = h; o.m.position.y = o.b.y0 + h / 2; }
     for (const o of dyn.spinners) o.grp.rotation.y = -spinnerAngle(o.s, simTime);
@@ -75,6 +93,7 @@
     }
     if (player) {
       if (state === 'holed') {
+        player.shadow.visible = false;
         holedT += dt; const t = clamp(holedT / 0.5, 0, 1);
         player.root.position.set(lerp(ball.x, course.hole.x, t), course.hole.y + R - 0.07 - t * 0.3, lerp(ball.z, course.hole.z, t));
         player.root.scale.setScalar(R * (1 - t * 0.85));
@@ -82,7 +101,14 @@
         const sp = Math.hypot(ball.vx, ball.vz);
         if (sp > 0.01 && ball.moving) { _axis.set(ball.vz, 0, -ball.vx).normalize(); player.ball.rotateOnWorldAxis(_axis, sp * dt / R); }
         player.root.position.set(ball.x, ball.y, ball.z);
-        if (popT > 0) { popT -= dt * 3; player.root.scale.setScalar(R * clamp(1 - popT, 0.05, 1)); } else player.root.scale.setScalar(R);
+        const shadowCell = cellAt(ball.x, ball.z);
+        placeBallShadow(player, ball.x, ball.y, ball.z, shadowCell ? heightAtPoint(shadowCell, ball.x, ball.z) : ball.y - R);
+        player.shadow.visible = state !== 'holed';
+        if (popT > 0) { popT -= dt * 3; player.root.scale.set(R * (1 + popT * 0.3), R * clamp(1 - popT * 0.25, 0.05, 1), R * (1 + popT * 0.3)); }
+        else if (ball.moving && !ball.air && !save.set.reduceMotion) {
+          const squash = clamp(sp / 42, 0, 0.12);
+          player.root.scale.set(R * (1 + squash), R * (1 - squash * 0.6), R * (1 + squash));
+        } else player.root.scale.setScalar(R);
         if (state === 'play') Snd.setRoll(ball.moving && !ball.air ? sp : 0, ball.surface);
       }
       player.deco.rotation.y = Math.atan2(camera.position.x - ball.x, camera.position.z - ball.z);
@@ -99,12 +125,16 @@
       aimMesh.material.color.copy(_aimCol.setHSL(lerp(0.33, 0.0, power), 0.95, 0.6));
       const pct = Math.round(power * 100);
       if (UI._pct !== pct) { UI._pct = pct; ui('power').classList.add('show'); ui('powerFill').style.width = pct + '%'; ui('powerPct').textContent = pct + '%'; }
-      if (aim.dirty && false) {
+      if (save.set.guide && aim.dirty) {
         computeGuide(power); aim.dirty = false;
-        let n = 0; for (const pt of guidePts) { if (n >= 40) break; _p.set(pt[0], pt[1], pt[2]); _m.compose(_p, _q, _s); guideMesh.setMatrixAt(n++, _m); }
+        let n = 0;
+        for (const pt of guidePts) {
+          if (n >= 40) break;
+          _p.set(pt[0], pt[1], pt[2]); _m.compose(_p, _q, _s); guideMesh.setMatrixAt(n++, _m);
+        }
         guideMesh.count = n; guideMesh.instanceMatrix.needsUpdate = true;
       }
-      guideMesh.visible = false;
+      guideMesh.visible = !!save.set.guide;
     } else { aimMesh.visible = false; guideMesh.count = 0; if (UI._pct !== -1) { UI._pct = -1; ui('power').classList.remove('show'); } }
     const oa = ui('offArrow');
     if (state === 'play' && course && cam.intro <= 0) {

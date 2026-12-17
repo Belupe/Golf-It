@@ -126,6 +126,8 @@
         srgb = false; break;
       }
       case 'boost': ctx.fillStyle = 'rgba(255,140,0,0.35)'; ctx.fillRect(0, 0, S, S); for (let k = 0; k < 3; k++) chevron(S * (0.3 + 0.2 * k), 24, 'rgba(255,160,20,0.98)'); for (let k = 0; k < 3; k++) chevron(S * (0.3 + 0.2 * k), 8, 'rgba(255,240,180,0.9)'); break;
+      case 'belt': ctx.fillStyle = '#527c83'; ctx.fillRect(0, 0, S, S); ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 5; for (let x = 0; x < S; x += 32) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, S); ctx.stroke(); } for (let k = 0; k < 3; k++) chevron(S * (0.3 + 0.2 * k), 16, 'rgba(220,255,255,0.9)'); break;
+      case 'mud': { ctx.fillStyle = '#60462f'; ctx.fillRect(0, 0, S, S); for (let k = 0; k < 90; k++) { ctx.fillStyle = k % 2 ? 'rgba(35,22,12,0.32)' : 'rgba(190,145,82,0.18)'; ctx.beginPath(); ctx.ellipse(Math.random() * S, Math.random() * S, 8 + Math.random() * 20, 4 + Math.random() * 11, Math.random() * TAU, 0, TAU); ctx.fill(); } break; }
       case 'wind': ctx.fillStyle = 'rgba(179,229,252,0.22)'; ctx.fillRect(0, 0, S, S); for (let k = 0; k < 3; k++) chevron(S * (0.3 + 0.2 * k), 12, 'rgba(255,255,255,0.75)'); break;
       case 'jump': ctx.fillStyle = 'rgba(255,152,0,0.5)'; ctx.fillRect(0, 0, S, S); ring(S * 0.38, 16, 'rgba(255,120,0,0.95)'); ring(S * 0.22, 12, 'rgba(255,255,255,0.9)'); ctx.fillStyle = 'rgba(255,120,0,0.95)'; ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.08, 0, TAU); ctx.fill(); break;
       case 'spring': ctx.fillStyle = 'rgba(76,175,80,0.45)'; ctx.fillRect(0, 0, S, S); for (let k = 0; k < 4; k++) chevron(S * (0.22 + 0.19 * k), 16, 'rgba(255,255,255,0.95)'); ring(S * 0.44, 10, 'rgba(46,125,50,0.95)'); break;

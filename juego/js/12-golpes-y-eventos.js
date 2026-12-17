@@ -1,5 +1,6 @@
   // ================================================================ golpes y eventos
   let popT = 0, bumperFlash = [];
+  function vibrate(duration) { if (save.set.vibration && navigator.vibrate) navigator.vibrate(duration); }
   function flashBumper(b) { if (b.mesh) { b.mesh.material = stdMat('#ffffff', { emissive: new THREE.Color('#ff8a80'), emissiveIntensity: 1, roughness: 0.4 }); bumperFlash.push({ b, t: 0.15 }); } }
   function shoot(dx, dz, power, byBot) {
     if (botDrv.on && !byBot) return;
@@ -10,9 +11,9 @@
     ball.moving = true; ball.movingTime = 0; ball.jumpCell = null; ball.inHole = false; ball.tBase = null; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.loopNo = 0;
     if (!ball.ridePlat && cellAt(ball.x, ball.z)) ball.safe = { x: ball.x, y: ball.y, z: ball.z };
     ball.ridePlat = null;
-    strokes++; clockOn = true; updateHUD(); Snd.hit(power); hs.strokeWall = false; msEv('shots');
+    strokes++; clockOn = true; updateHUD(); Snd.hit(power); if (!byBot) vibrate(8 + Math.round(power * 20)); cam.shake = Math.max(cam.shake || 0, power * 0.08); hs.strokeWall = false; msEv('shots');
     aim.dragging = false; aimMesh.visible = false; guideMesh.count = 0;
-    aim.angle = Math.atan2(dx, dz);
+    aim.angle = Math.atan2(dx, dz); aim.dirty = true;
     hideHint();
     if (mode === 'online') net.send({ t: 'shot' });
   }
@@ -32,7 +33,7 @@
     const c = cellAt(sx, sz);
     splash(sx, kind === 'agua' ? (c ? c.h0 : oceanY) : (c ? c.h0 : ball.y), sz, kind === 'trampa');
     ball.vx = ball.vy = ball.vz = 0; ball.moving = false; ball.air = false; ball.inHole = false; ball.ridePlat = null; ball.escaped = false; ball.vyr = 0; ball.loop = null; ball.loopNo = 0;
-    Snd.setRoll(0); strokes++; updateHUD(); Snd.water(); hs.hazards++;
+    Snd.setRoll(0); strokes++; updateHUD(); Snd.water(); vibrate(70); hs.hazards++;
     toast(kind === 'agua' ? '💦 ¡Al agua! +1 golpe' : (kind === 'trampa' ? '🕳️ ¡Agujero trampa! +1 golpe' : '🕳️ ¡Fuera del campo! +1 golpe'));
     if (player) player.root.visible = false;
     ball.respawning = true; const rt = ++respTok;
@@ -41,7 +42,7 @@
   let holedT = 0, holeToken = 0, respTok = 0;
   function holeIn() {
     ball.moving = false; ball.vx = ball.vy = ball.vz = 0; Snd.setRoll(0);
-    state = 'holed'; holedT = 0; clockOn = false; Snd.hole();
+    state = 'holed'; holedT = 0; clockOn = false; Snd.hole(); vibrate(35);
     if (auto.on) auto.holed(strokes);
     if (strokes === 1) toast('⭐ ¡HOYO EN UNO!', 2200);
     if (botDrv.on) { botSay(pick(strokes === 1 ? BOT_SAY.hio : BOT_SAY.hole)); botDrv.showAim = false; }

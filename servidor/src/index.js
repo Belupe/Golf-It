@@ -62,9 +62,10 @@ server.on('upgrade', (req, socket, head) => {
   if (url.pathname !== '/api/ws') { socket.destroy(); return; }
   const room = (url.searchParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
   if (!room) { socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'); socket.destroy(); return; }
+  const protocolVersion = Math.max(1, Math.min(20, Math.round(+url.searchParams.get('prog') || 1)));
   wss.handleUpgrade(req, socket, head, (ws) => {
     ws.vivo = true; ws.on('pong', () => { ws.vivo = true; });
-    getRoom(room).join(ws);
+    getRoom(room, protocolVersion).join(ws, protocolVersion);
   });
 });
 // cierra las conexiones muertas (móvil que pierde la cobertura, pestaña cerrada de golpe…)

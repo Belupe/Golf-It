@@ -14,7 +14,7 @@ export function crearApi(comunidad) {
     const url = new URL(req.url);
     const p = url.pathname.replace(/^\/api/, '');
     if (req.method === 'OPTIONS') return new Response(null, { headers: CORS });
-    if (p === '/quick') return json(quick());
+    if (p === '/quick') return json(quick(url.searchParams.get('v')));
     if (p === '/new') return json({ room: code() });
     if (p === '/holes') return req.method === 'POST' ? aComunidad(req, '/add', ip) : aComunidad(req, '/list', ip);
     if (p.startsWith('/holes/')) return comunidad.fetch(new Request('http://c/hole/' + encodeURIComponent(decodeURIComponent(p.slice(7)))));

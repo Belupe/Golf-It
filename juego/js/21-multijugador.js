@@ -4,7 +4,7 @@
     async quick() {
       const tok = this.qTok = {};
       modal('<h2>Buscando partida…</h2><div class="center" style="font-size:44px">🌍</div>', [{ label: 'Cancelar', cls: 'dark', fn: () => { this.qTok = null; this.leave(); } }], true);
-      try { const r = await fetch(API + '/quick'); const j = await r.json(); if (this.qTok !== tok) return; this.connect(j.room); }
+      try { const r = await fetch(API + '/quick?v=' + PROG.VERSION); const j = await r.json(); if (this.qTok !== tok) return; this.connect(j.room); }
       catch (e) { if (this.qTok === tok) this.fail('No se ha podido conectar con el servidor.'); }
     },
     async create() {
@@ -17,7 +17,7 @@
       this.leaving = false;
       this.room = room; this.connecting = true; this.st = null; this.id = null;
       modal(`<h2>Conectando…</h2><div class="center">Sala <b>${esc(room)}</b></div>`, [{ label: 'Cancelar', cls: 'dark', fn: () => { this.leave(); openMultiplayer(); } }], true);
-      const url = API.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(room);
+      const url = API.replace(/^http/, 'ws') + '/ws?room=' + encodeURIComponent(room) + '&prog=' + PROG.VERSION;
       let ws; try { ws = new WebSocket(url); } catch (e) { return this.fail('No se ha podido abrir la conexión.'); }
       this.ws = ws;
       const to = setTimeout(() => { if (this.connecting && this.ws === ws) { this.ws = null; try { ws.close(); } catch (e) { } this.fail('El servidor no responde. Comprueba tu conexión.'); } }, 9000);
@@ -65,6 +65,7 @@
       switch (m.t) {
         case 'b': { if (Array.isArray(m.m)) for (const x of m.m) if (x && x.id !== this.id) this.onMsg(x); break; }   // paquete de posiciones y apuntados
         case 'welcome': {
+          if (m.prog && m.prog !== PROG.VERSION) { this.leave(true); this.fail('La sala usa otra versión de la progresión. Actualiza el juego o crea una sala nueva.'); return; }
           // si el servidor tiene una versión más nueva del juego, recargar (volviendo a la misma sala)
           if (m.v && BUILD !== '__BUILD__' && m.v !== BUILD) { this.leave(true); modal('<h2>🔄 Actualizando…</h2><div class="center">Hay una versión nueva del juego.</div>', [], true); const u = new URL(location.href); u.searchParams.set('sala', this.room); setTimeout(() => location.replace(u.toString()), 600); return; }
           this.id = m.id; this.send({ t: 'hello', name: save.name, cos: myCos() }); this.latido(); break;
