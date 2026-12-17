@@ -1,5 +1,5 @@
   // ================================================================ PARTIDAS LOCALES (robots / amigos)
-  const match = { players: [], holes: [], idx: 0, turn: 0 };
+  const match = { players: [], holes: [], idx: 0, turn: 0, simultaneous: false, robots: [], humanFinished: false, robotAcc: 0, robotSpeed: 1 };
   function linksOf(c, a) {
     if (!c._lm) {
       c._lm = new Map();
@@ -107,8 +107,8 @@
   }
   function botTag() { if (botDrv.on && botDrv.p) $('#turnTag').textContent = `🤖 Juega ${botDrv.p.name} (${botDrv.p.style || 'normal'}) · golpe ${strokes + (ball.moving ? 0 : 1)}`; }
   // decide un tiro desde donde está la bola (misma idea que botPlay, con el estilo del robot)
-  function botShot(p) {
-    const c = course, P = pathPoints(c) || [], s = { x: ball.x, z: ball.z };
+  function botShot(p, from) {
+    const c = course, P = pathPoints(c) || [], s = from || { x: ball.x, z: ball.z };
     let tx = c.hole.x, tz = c.hole.z;
     const toHole = lineClear(c, s.x, s.z, tx, tz);
     if (!toHole && P.length) {
@@ -166,6 +166,85 @@
     s = Math.max(1, Math.min(course.par + 5, s));
     ball.moving = false; botStop(); state = 'result'; matchHumanDone(s);
   }
+  function robotState(c) {
+    return { x: c.start.x, y: c.start.y + R, z: c.start.z, vx: 0, vy: 0, vz: 0, air: false, teleCd: 0, jumpCell: null, movingTime: 0, inHole: false, surface: 'grass' };
+  }
+  function robotsStart(c) {
+    const bots = match.players.filter(p => p.bot);
+    match.robots = bots.map((p, i) => {
+      const model = makeBallModel(p.cos || botCos(p.name), R);
+      scene.add(model.root);
+      const tag = nameTag('🤖 ' + p.name, '#b3e5fc'); tag.position.y = 2.4; model.root.add(tag);
+      const st = robotState(c); model.root.position.set(st.x, st.y, st.z);
+      return { p, st, model, tag, strokes: 0, moving: false, done: false, wait: 0.8 + i * 0.55, from: null };
+    });
+    match.robotAcc = 0; match.robotTime = simTime;
+    match.humanFinished = false;
+  }
+  function robotsStop() {
+    for (const rb of match.robots) {
+      if (rb.model) { scene.remove(rb.model.root); disposeBallModel(rb.model); }
+    }
+    match.robots = [];
+    const bar = document.getElementById('botBar');
+    if (bar) { bar.classList.remove('show'); bar.querySelector('#botSkip').style.display = ''; }
+  }
+  function robotFinished(rb) {
+    rb.done = true; rb.moving = false;
+    if (rb.model) rb.model.root.visible = false;
+    rb.p.scores[match.idx] = Math.min(rb.strokes, course.par + 5);
+    if (match.humanFinished && match.robots.every(x => x.done)) finishSimultaneousRound();
+  }
+  function robotsFrame(dt) {
+    if (!match.simultaneous || mode !== 'match' || !course || !match.robots.length || isPaused()) return;
+    match.robotAcc += dt;
+    let steps = 0;
+    while (match.robotAcc >= FIXED && steps++ < 24) {
+      match.robotAcc -= FIXED;
+      for (const rb of match.robots) {
+        if (rb.done) continue;
+        if (rb.moving) {
+          const ev = integrate(rb.st, FIXED, match.robotTime, false);
+          if (ev === 'hole') { robotFinished(rb); continue; }
+          if (ev) {
+            rb.strokes++;
+            if (rb.strokes >= course.par + 5) { robotFinished(rb); continue; }
+            Object.assign(rb.st, robotState(course), rb.from);
+            rb.moving = false; rb.wait = 0.55;
+            continue;
+          }
+          const cell = cellAt(rb.st.x, rb.st.z), grad = cell ? gradAt(cell) : [0, 0];
+          if (!rb.st.air && !rb.st.inHole && Math.hypot(rb.st.vx, rb.st.vz) < 0.05 &&
+              (!(grad[0] || grad[1]) || rb.st.movingTime > 6)) {
+            rb.st.vx = rb.st.vy = rb.st.vz = 0;
+            rb.moving = false; rb.wait = 0.55;
+          }
+        } else if (rb.wait > 0) rb.wait -= FIXED;
+        else {
+          if (rb.strokes >= course.par + 5) { robotFinished(rb); continue; }
+          const from = { x: rb.st.x, y: rb.st.y, z: rb.st.z };
+          const shot = botShot(rb.p, from);
+          const wobble = (1 - rb.p.skill) * 0.055;
+          const angle = shot.ang + (Math.random() - 0.5) * wobble;
+          const power = clamp(shot.pow * (1 + (Math.random() - 0.5) * wobble), 0.03, 1);
+          const speed = MIN_SPEED + power * (MAX_SPEED - MIN_SPEED);
+          rb.from = from; rb.st.vx = Math.sin(angle) * speed; rb.st.vz = Math.cos(angle) * speed;
+          rb.st.vy = 0; rb.st.air = false; rb.st.movingTime = 0; rb.moving = true; rb.strokes++;
+        }
+      }
+      match.robotTime += FIXED;
+    }
+    for (const rb of match.robots) if (rb.model && !rb.done) rb.model.root.position.set(rb.st.x, rb.st.y, rb.st.z);
+    if (steps > 24) match.robotAcc = 0;
+  }
+  function finishSimultaneousRound() {
+    if (!match.simultaneous || !match.humanFinished || match.robots.some(rb => !rb.done)) return;
+    robotsStop();
+    state = 'result';
+    const last = match.idx + 1 >= match.holes.length;
+    showScoreboard(match.players, match.idx, last, () => { match.idx++; matchPlayTurn(); },
+      () => startMatch(match.players.map(p => Object.assign(p, { scores: [] })), match.holes));
+  }
   function openMultiplayer() {
     modal(`<h2>Multijugador</h2>
       <div class="center"><button class="gbtn y" id="mpQuick" style="font-size:22px;padding:12px 34px">🌍 Jugar en línea</button><div style="font-size:13px;color:#bcd3ff;margin:4px 0 14px;font-weight:700">Partida pública rápida de 3 hoyos para hasta 6 jugadores</div>
@@ -211,11 +290,21 @@
     $('#lhS').onchange = (e) => { $('#lhPickRow').style.display = e.target.value === 'pick' ? '' : 'none'; };
   }
   function startMatch(players, holes, special) {
-    botStop(); match.special = special || null; match.gen = (match.gen || 0) + 1; match.players = players; match.holes = holes; match.idx = 0; match.turn = 0; mode = 'match'; precalcPars(holes); matchPlayTurn(); }
+    botStop(); robotsStop(); match.special = special || null; match.gen = (match.gen || 0) + 1; match.players = players; match.holes = holes; match.idx = 0; match.turn = 0; match.simultaneous = players.some(p => p.bot); mode = 'match'; precalcPars(holes); matchPlayTurn(); }
   function matchPlayTurn() {
     const p = match.players[match.turn], n = match.holes[match.idx];
     const c = careerHole(n);
     mode = 'match';
+    if (match.simultaneous) {
+      const human = match.players.findIndex(x => !x.bot);
+      if (human >= 0) match.turn = human;
+      const player = match.players[match.turn];
+      startPlay(c, { title: `Hoyo ${match.idx + 1} · todos a la vez`, sub: `${c.campoName} · Par ${c.par}` });
+      $('#turnTag').style.display = 'block'; $('#turnTag').textContent = '🎯 Tú juegas · los robots también';
+      $('#hudName').textContent = player.name;
+      robotsStart(c);
+      return;
+    }
     if (p.bot) {
       startPlay(c, { title: `Turno de ${p.name}`, sub: `Hoyo ${match.idx + 1} de ${match.holes.length} · Par ${c.par}` });
       botStart(p);
@@ -227,7 +316,27 @@
     $('#turnTag').style.display = match.players.length > 1 ? 'block' : 'none'; $('#turnTag').textContent = `🎯 Turno de ${p.name}`;
     $('#hudName').textContent = p.name;
   }
-  function matchHumanDone(s) { const p = match.players[match.turn]; if (p.bot) { botStop(); toast(`🤖 ${p.name}: ${s} golpe${s === 1 ? '' : 's'}`, 1600); } p.scores[match.idx] = s; if (p.me) addXP(10); setTimeout(matchNext, p.bot ? 1100 : 300); }
+  function matchHumanDone(s) {
+    const p = match.players[match.turn];
+    if (p.bot) { botStop(); toast(`🤖 ${p.name}: ${s} golpe${s === 1 ? '' : 's'}`, 1600); }
+    p.scores[match.idx] = s;
+    if (p.me) addXP(10);
+    if (match.simultaneous) {
+      match.humanFinished = true; state = 'spectate';
+      match.robotSpeed = 1;
+      const bar = document.getElementById('botBar');
+      if (bar) {
+        bar.classList.add('show');
+        bar.querySelector('#botFast').textContent = '⏩ x4';
+        bar.querySelector('#botFast').classList.remove('on');
+        bar.querySelector('#botSkip').style.display = 'none';
+      }
+      toast('⛳ ¡Terminaste! Mira cómo acaban los robots', 2200);
+      if (match.robots.every(rb => rb.done)) finishSimultaneousRound();
+      return;
+    }
+    setTimeout(matchNext, p.bot ? 1100 : 300);
+  }
   function matchNext() {
     if (mode !== 'match') return;
     match.turn++;

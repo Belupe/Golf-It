@@ -40,7 +40,7 @@
     $('#hudStrokes').textContent = 'Golpes ' + strokes;
     $('#hudStrokes').className = strokes > course.par ? 'bad' : (strokes > 0 && strokes < course.par ? 'good' : '');
     let tr = '', sub = '';
-    if (mode === 'career') { tr = `${course.inCampo}/9 ${course.campoName}`; sub = `Campo ${course.campo} · Mundo ${course.world} ${course.theme.name} · Hoyo ${course.n}`; }
+    if (mode === 'career') { tr = `${course.inCampo}/9 ${course.campoName}`; sub = `Campo ${course.campo} · Mundo ${course.world} ${course.theme.name} · ${course.progression ? course.progression.name : ''} · Hoyo ${course.n}`; }
     else if (mode === 'daily') { tr = 'Reto diario'; sub = new Date().toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); }
     else if (mode === 'test') { tr = 'Prueba del editor'; sub = course.title || 'Mi hoyo'; }
     else if (mode === 'community') { tr = '🌍 ' + (course.title || 'Comunidad'); sub = `Hoyo de ${course.author || 'la comunidad'} · ${course.theme.name}`; }

@@ -245,7 +245,17 @@
     specAim.material.color.setHSL(lerp(0.33, 0.0, power), 0.95, 0.6);
     $('#power').classList.add('show'); $('#powerFill').style.width = (power * 100) + '%'; $('#powerPct').textContent = Math.round(power * 100) + '%';
   }
-  $('#botFast').onclick = () => { Snd.click(); botDrv.fast = botDrv.fast > 1 ? 1 : 2; $('#botFast').classList.toggle('on', botDrv.fast > 1); };
+  $('#botFast').onclick = () => {
+    Snd.click();
+    if (match.simultaneous && match.humanFinished) {
+      match.robotSpeed = match.robotSpeed > 1 ? 1 : 4;
+      $('#botFast').textContent = `⏩ x${match.robotSpeed}`;
+      $('#botFast').classList.toggle('on', match.robotSpeed > 1);
+      return;
+    }
+    botDrv.fast = botDrv.fast > 1 ? 1 : 2;
+    $('#botFast').classList.toggle('on', botDrv.fast > 1);
+  };
   $('#botSkip').onclick = () => botSkip();
   function showSpectate() {
     if (mode !== 'online' || !net.st) return;

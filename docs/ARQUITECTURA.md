@@ -15,7 +15,7 @@ Navegador                                        Servidor propio (Node.js nativo
 ```
 
 - **Sin framework ni bundler.** Es JavaScript normal. `herramientas/orden.txt` dice en qué orden se pegan los archivos.
-- **`00-generacion-hoyos.js`** es global y no tiene estado. Exporta `G` (constantes: `G.TOTAL` = 2700 hoyos, mundos y campos), `THEMES`, `generateHole(n)`, `generateDaily()`, `generateCourse()` y `heightAtPoint()`. Es **determinista**: el mismo `n` da siempre el mismo hoyo. Si cambias cómo se genera, **cambias los hoyos que ya ha jugado todo el mundo**, con sus récords y estrellas. Hazlo solo a propósito.
+- **`00-generacion-hoyos.js`** es global y no tiene estado. Exporta `G` (constantes: `G.TOTAL` = 2700 hoyos, mundos y campos), `THEMES`, `generateHole(n)`, `generateDaily()`, `generateCourse()` y `heightAtPoint()`. Es **determinista**: el mismo `n` da siempre el mismo hoyo. `00b-progresion-carrera.js` añade reglas físicas por mundo y acelera gradualmente los obstáculos móviles entre campos, sin cambiar semillas, trazados ni marcas guardadas.
 - **`01`…`27`** forman una IIFE `(function(){ 'use strict'; … })();` partida en archivos. Todo comparte ámbito: una función declarada en `22-editor.js` se puede usar en `16-menu.js`. Gracias al *hoisting* de `function` el orden importa poco, pero las `const` y `let` sí tienen que estar declaradas antes de usarse al cargar (TDZ).
 - **`API`** (en `01`) apunta a `location.origin + '/api'` cuando el juego se sirve por http(s) (la web publicada o `npm run dev`) y a `https://golfit.belucm.me/api` al abrir el archivo suelto (`file://`). Se puede forzar con `?api=URL`.
 
@@ -121,6 +121,8 @@ Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
 - **Bordes de escalón.** Las casillas más altas de alrededor se tratan como cajas, así que en las esquinas la bola rebota en la dirección correcta.
 - **Encima de muros y bloques.** Si la bola acaba encima, cuenta como suelo: rueda con rozamiento y se puede parar ahí.
 - **Reloj común en línea.** `begin` y `state` llevan `t0`, la hora del servidor al empezar el hoyo. Cada cliente calcula la diferencia entre su reloj y el del servidor con el latido, y mueve las puertas, aspas, péndulos, molinos y plataformas con ese tiempo común (`net.sharedTime()`). Así todos las ven en la misma posición.
+- **Física de carrera por mundo.** La gravedad, el rozamiento, los rebotes y los saltos se ajustan mediante `course.physics`; `integrate()` aplica los mismos valores a la bola del jugador, las simulaciones del piloto y los robots. Las reglas salen del número del hoyo, por lo que todos los clientes obtienen los mismos valores y el reloj sincronizado mantiene alineados los obstáculos móviles.
+- **Robots simultáneos.** En «Contra robots», cada robot mantiene su propio estado de bola y avanza con `integrate()` en pasos de 1/120 s; el juego limita la cantidad de pasos por fotograma. Después de terminar, se puede acelerar el reloj de la ronda mientras se espera a los robots.
 - **Entrar a mitad de partida.** Quien entra con un hoyo empezado (también en las partidas públicas) lo ve como espectador y juega desde el siguiente. No hace esperar a nadie, y el hoyo que se pierde le cuenta como el peor resultado de ese hoyo + 1.
 - **Agujeros trampa.** Despacio, la bola se cae. Rápido, pasa por encima, pero el borde la frena entre un 12 % y un 26 % y da un saltito.
 - **Sala.** Un jugador que no manda nada en 20 s (móvil bloqueado, sin red) no hace esperar a los demás para acabar el hoyo.
@@ -141,5 +143,6 @@ Cómo se publica: **[DESPLIEGUE.md](DESPLIEGUE.md)**.
 - **Las reglas de móvil del CSS** van al final de `estilos.css`. Si van antes, las pisan las reglas normales.
 - **Las capas por encima del juego** (`#hud`) tienen `pointer-events: none`. Si añades botones dentro, ponles `pointer-events: auto`, o no se podrán pulsar.
 - **Funcionar sin `localStorage`.** En el colegio el navegador no deja guardar, así que todo acceso a `localStorage` va dentro de `try/catch`.
+- **Copias de partidas.** Ajustes permite exportar e importar el progreso en JSON. Las copias no incluyen identificadores ni tokens de cuenta; al importar se conservan los datos de cuenta de la sesión actual.
 - **El cortafuegos del colegio.** La web solo habla con su propio dominio (`/api`). No añadas peticiones a otras webs, librerías por CDN ni fuentes externas.
 - **La base de datos.** No cambies columnas existentes de las tablas de `comunidad.js`; añade columnas nuevas con `ALTER TABLE … ADD COLUMN` comprobando antes si existen.

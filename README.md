@@ -4,9 +4,11 @@ Minigolf en 3D que se juega en el navegador, tanto en el ordenador como en el m�
 
 - carrera por campos de 9 hoyos, tienda de gorros, caras, estelas y pinturas para la bola;
 - partidas contra robots y multijugador en línea por salas;
+- carrera con físicas que varían según el mundo y partidas contra robots simultáneas;
 - editor de hoyos y hoyos de la comunidad;
 - misiones, torneo semanal, ranking, amigos y retos;
-- cuenta opcional (usuario y contraseña) para tener la partida en varios dispositivos.
+- cuenta opcional (usuario y contraseña) para tener la partida en varios dispositivos;
+- copias de seguridad de la partida en JSON, importables desde Ajustes.
 
 Versión publicada: **https://golfit.belucm.me**
 

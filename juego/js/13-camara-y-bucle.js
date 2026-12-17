@@ -41,6 +41,15 @@
   const _axis = new THREE.Vector3(), _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(1, 1, 1), _v = new THREE.Vector3();
   function updateDynamic(dt) {
     if (!course) return;
+    if (course.progression && !course.theme.stars) {
+      const phase = ((course.progression.field - 1) / G.CAMPOS_PER_WORLD) * TAU + simTime * 0.012;
+      const daylight = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(phase));
+      const target = sun.target.position;
+      sun.position.set(target.x + Math.cos(phase) * 80, target.y + 12 + daylight * 55, target.z + Math.sin(phase) * 80);
+      sun.intensity = 0.55 + daylight * 1.9;
+      sun.color.setRGB(1, 0.62 + daylight * 0.34, 0.48 + daylight * 0.48);
+      hemi.intensity = 0.18 + daylight * 0.34;
+    }
     for (const w of waterMats) w.uniforms.uTime.value = simTime;
     for (const o of dyn.movers) { const bb = moverBox(o.b, simTime); o.m.position.x = (bb.x0 + bb.x1) / 2; o.m.position.z = (bb.z0 + bb.z1) / 2; }
     for (const o of dyn.doors) { const top = doorTop(o.b, simTime), h = Math.max(0.01, top - o.b.y0); o.m.scale.y = h; o.m.position.y = o.b.y0 + h / 2; }
@@ -174,7 +183,7 @@
     const rawDt = Math.min(0.25, (now - last) / 1000); const dt = Math.min(0.05, rawDt); last = now;
     if (rawDt > 0 && rawDt < 0.25) { fpsM.t += rawDt; fpsM.n++; if (fpsM.t >= 1) { fpsM.v = fpsM.v * 0.5 + (fpsM.n / fpsM.t) * 0.5; fpsM.t = 0; fpsM.n = 0; } }
     if (state === 'play' || state === 'spectate') adaptRes(rawDt);
-    const spd = botDrv.on && mode === 'match' ? botDrv.fast : 1;
+    const spd = botDrv.on && mode === 'match' ? botDrv.fast : (match.simultaneous && match.humanFinished ? match.robotSpeed : 1);
     // el tiempo del juego (física, piezas que se mueven) sigue al reloj real aunque el dispositivo vaya a pocos FPS;
     // antes, por debajo de 20 FPS todo iba a cámara lenta y en línea parecía que «no había física»
     const simDt = rawDt;
@@ -186,6 +195,7 @@
     if (renderMode === 'edit') { edFrame(dt); return; }
     if (!course) return;
     botDrive(dt);
+    robotsFrame(dt * spd);
     if (state === 'play') {
       acc += simDt * spd; let n = 0;
       if (isPaused()) { acc = 0; if (ball.tBase != null) ball.tBase += simDt; if (auto.pend) auto.pend.t += simDt; }

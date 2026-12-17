@@ -5,6 +5,7 @@
   try { careerFix = JSON.parse(localStorage.getItem('hoyo2000_career') || '{}') || {}; } catch (e) { careerFix = {}; }
   const careerFixCache = {};
   function careerHole(n) {
+    const tuned = (c) => applyCareerProgression(c, n);
     const f = careerFix[n];
     if (f && f.data) {
       try {
@@ -14,11 +15,11 @@
           c.custom = false; c.fixed = true; c.n = n; c.par = f.par || c.par;
           c.world = Math.floor((n - 1) / G.PER_WORLD) + 1;
           c.campo = campoOf(n); c.campoName = campoName(c.campo); c.inCampo = ((n - 1) % G.PER_CAMPO) + 1;
-          return c;
+          return tuned(c);
         }
       } catch (e) { }
     }
-    return generateHole(n);
+    return tuned(generateHole(n));
   }
   async function loadCareerFixes() {
     try {

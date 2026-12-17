@@ -1,4 +1,29 @@
   // ================================================================ AJUSTES Y AYUDA
+  function exportSave() {
+    const file = new Blob([H2KPortability.create(save)], { type: 'application/json' });
+    const url = URL.createObjectURL(file), link = document.createElement('a');
+    link.href = url;
+    link.download = `hoyo2000-partida-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('Copia de la partida descargada');
+  }
+  async function importSaveFile(file) {
+    if (!file || file.size > H2KPortability.MAX_BYTES) {
+      toast('El archivo no es válido o supera el límite de 8 MB', 2600);
+      return;
+    }
+    let imported;
+    try { imported = H2KPortability.parse(await file.text(), save, normSave); }
+    catch (e) { toast(e.message || 'La copia contiene datos no válidos', 2600); return; }
+    modal('<h2>¿Importar partida?</h2><div class="center">Esto reemplazará la partida guardada en este navegador. La copia actual no se modifica en el archivo que seleccionaste.</div>',
+      [{ label: 'Importar y reemplazar', cls: 'y', fn: () => {
+        imported.savedAt = Date.now();
+        save = imported;
+        persist();
+        location.reload();
+      } }, { label: 'Cancelar', cls: 'dark', fn: () => { } }]);
+  }
   function openSettings() {
     const s = save.set;
     modal(`<h2>Ajustes</h2>
@@ -10,6 +35,8 @@
       <div class="set">📱 Calidad <select id="sQ"><option value="alta">Alta</option><option value="media">Media</option><option value="baja">Baja</option></select></div>
       <div class="set">🌗 Sombras <input type="checkbox" id="sSh" ${s.shadows ? 'checked' : ''}></div>
       <div class="set">💡 Consejos <input type="checkbox" id="sHt" ${s.hints ? 'checked' : ''}></div>
+      <div class="set">💾 Copia de seguridad <span><button class="gbtn dark" id="saveExport">Extraer datos</button> <button class="gbtn dark" id="saveImport">Importar</button></span></div>
+      <input id="saveFile" type="file" accept="application/json,.json" hidden>
       <div class="set">🇪🇸 Idioma <select disabled><option>Español</option></select></div>`,
       [{ label: 'Listo', cls: 'g', fn: () => { } }, { label: 'Borrar progreso', cls: 'r', fn: () => modal('<h2>¿Borrar todo?</h2><div class="center">Se perderán hoyos, estrellas, monedas y objetos.</div>', [{ label: 'Sí, borrar', cls: 'r', fn: () => { const name = save.name; save = JSON.parse(JSON.stringify(defaults)); save.name = name; persist(); try { net.leave(true); } catch (e) { } Snd.applyVol(); applyQuality(); openMenu(); toast('Progreso borrado'); } }, { label: 'Cancelar', cls: 'dark', fn: () => { } }]) }]);
     $('#sCtl').value = s.control; $('#sQ').value = s.quality;
@@ -21,6 +48,9 @@
     $('#sQ').onchange = (e) => { s.quality = e.target.value; applyQuality(); persist(); };
     $('#sSh').onchange = (e) => { s.shadows = e.target.checked; applyQuality(); scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); persist(); };
     $('#sHt').onchange = (e) => { s.hints = e.target.checked; persist(); };
+    $('#saveExport').onclick = exportSave;
+    $('#saveImport').onclick = () => $('#saveFile').click();
+    $('#saveFile').onchange = (e) => importSaveFile(e.target.files && e.target.files[0]);
   }
   function openHelp() {
     modal(`<h2>Cómo se juega</h2><div class="help">

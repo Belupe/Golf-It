@@ -14,14 +14,14 @@
     const bvx = bvel ? bvel[0] : 0, bvz = bvel ? bvel[1] : 0;
     const vn = (s.vx - bvx) * dx + s.vy * dy + (s.vz - bvz) * dz;
     if (vn < 0) {
-      const ee = e * (1 - 0.12 * clamp(-vn / 8, 0, 1)), jj = -(1 + ee) * vn;
+      const ee = e * ((course.physics && course.physics.bounce) || 1) * (1 - 0.12 * clamp(-vn / 8, 0, 1)), jj = -(1 + ee) * vn;
       s.vx += jj * dx; s.vy += jj * dy; s.vz += jj * dz;
       if (-vn > 0.5) { s.vx *= 0.97; s.vz *= 0.97; if (live && dy < 0.5) { Snd.wall(-vn); hs.walls++; hs.strokeWall = true; } }
     }
     if (dy > 0.7) {
       // la bola está ENCIMA (muro, caja, bloque): es como suelo. Rueda con rozamiento y se puede parar ahí.
       s.air = false; if (s.vy < 0) s.vy = 0; s.onTop = true;
-      const sp = Math.hypot(s.vx, s.vz), dec = 2.7 / 120;
+      const sp = Math.hypot(s.vx, s.vz), dec = 2.7 * ((course.physics && course.physics.friction) || 1) / 120;
       if (sp > 0) { if (dec >= sp) s.vx = s.vz = 0; else { const k = (sp - dec) / sp; s.vx *= k; s.vz *= k; } }
     }
     return true;
@@ -136,7 +136,8 @@
   function loopLaneC(cr, u) { const L = loopLane(cr); return -L.shift / 2 + L.shift * u; }
   function loopStep(s, dt) {
     const L = s.loop, cr = L.cr, fx = cr.fx * L.dir, fz = cr.fz * L.dir;
-    L.v -= (LOOP_G * Math.sin(L.th) + 0.3 * Math.sign(L.v)) * dt;     // gravedad a lo largo de la pista + rozamiento
+    const gravity = course.physics ? course.physics.gravity : 1;
+    L.v -= (LOOP_G * gravity * Math.sin(L.th) + 0.3 * Math.sign(L.v)) * dt;
     L.th += L.v / cr.r * dt;
     // la bola se va metiendo en el carril al empezar a subir y sigue el desplazamiento lateral de la pista
     const th = L.th, u = L.dir > 0 ? th / (2 * Math.PI) : 1 - th / (2 * Math.PI), k = Math.min(1, th / 0.8), kk = k * k * (3 - 2 * k);
@@ -253,6 +254,10 @@
   }
   const _wb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 }, _sb = { x0: 0, x1: 0, z0: 0, z1: 0, y0: 0, y1: 0 };
   function integrate(s, dt, t, live) {
+    const physics = course.physics || null;
+    const gravity = 9.8 * (physics ? physics.gravity : 1);
+    const friction = physics ? physics.friction : 1;
+    const jump = physics ? physics.jump : 1;
     if (s.loop) return loopStep(s, dt);
     let c = cellAt(s.x, s.z), pl = null;
     if (!c && course.plats && course.plats.length) { const p = platAt(s.x, s.z, t); if (p && s.y - R >= p.y - 0.12) { pl = p; c = p.cell || (p.cell = { type: 'plat', h0: p.y, h1: p.y, dir: [0, 1], i: -9999, j: -9999 }); } }
@@ -262,10 +267,10 @@
     const hdx = s.x - course.hole.x, hdz = s.z - course.hole.z;
     const inside = c && (hdx * hdx + hdz * hdz) < G.HOLE_R * G.HOLE_R && Math.abs(hf - course.hole.y) < 1e-3 && s.y - (hf + R) < 0.25;
     s.inHole = !!inside;
-    if (inside) { s.air = true; s.vy -= 9.8 * dt; s.y += s.vy * dt; s.surface = 'cup'; }
+    if (inside) { s.air = true; s.vy -= gravity * dt; s.y += s.vy * dt; s.surface = 'cup'; }
     else if (c && s.y - R <= hf + 0.04 && s.vy <= 0.001) { onFloor = true; s.y = hf + R; s.vy = 0; s.air = false; }
     else {
-      s.air = true; s.vy -= 9.8 * dt; s.y += s.vy * dt;
+      s.air = true; s.vy -= gravity * dt; s.y += s.vy * dt;
       if (c && s.y - R <= hf) { s.y = hf + R; if (s.vy < -1.3) { s.vy = -s.vy * 0.33; if (live) Snd.noise(0.05, clamp(-s.vy * 0.1, 0.05, 0.25), 800); } else { s.vy = 0; onFloor = true; s.air = false; } }
       if (!c) {
         if (oceanY > -900 && s.y < oceanY + R) return 'agua';
@@ -303,8 +308,8 @@
         }
       }
       const gr = gradAt(c), sloped = gr[0] !== 0 || gr[1] !== 0;
-      if (sloped) { s.vx -= 9.8 * 0.72 * gr[0] * dt; s.vz -= 9.8 * 0.72 * gr[1] * dt; }
-      const mu = sloped ? 0.9 : (FRICTION[c.type] || 2.7);
+      if (sloped) { s.vx -= gravity * 0.72 * gr[0] * dt; s.vz -= gravity * 0.72 * gr[1] * dt; }
+      const mu = (sloped ? 0.9 : (FRICTION[c.type] || 2.7)) * friction;
       const pv = pl ? platVel(pl, t) : null;
       if (pv) { s.vx -= pv[0]; s.vz -= pv[1]; }
       const sp = Math.hypot(s.vx, s.vz);
@@ -312,10 +317,10 @@
       if (pv) { s.vx += pv[0]; s.vz += pv[1]; }
       if (c.type === 'boost') { s.vx += c.bdir[0] * 9 * dt; s.vz += c.bdir[1] * 9 * dt; }
       else if (c.type === 'wind') { s.vx += c.bdir[0] * 3.2 * dt; s.vz += c.bdir[1] * 3.2 * dt; }
-      else if (c.type === 'jump') { if (s.jumpCell !== c && (s.vx * c.dir[0] + s.vz * c.dir[1]) > 0.4) { s.jumpCell = c; s.vy = 3.7; s.y += 0.02; s.air = true; onFloor = false; if (live) { Snd.jump(); msEv('jumps'); } } }
+      else if (c.type === 'jump') { if (s.jumpCell !== c && (s.vx * c.dir[0] + s.vz * c.dir[1]) > 0.4) { s.jumpCell = c; s.vy = 3.7 * jump; s.y += 0.02; s.air = true; onFloor = false; if (live) { Snd.jump(); msEv('jumps'); } } }
       else if (c.type === 'spring') {
         if (s.jumpCell !== c) {
-          s.jumpCell = c; s.vy = c.spring; s.y += 0.02; s.air = true; onFloor = false;
+          s.jumpCell = c; s.vy = c.spring * jump; s.y += 0.02; s.air = true; onFloor = false;
           const al = s.vx * c.dir[0] + s.vz * c.dir[1]; if (al < 1.7) { s.vx += c.dir[0] * (1.7 - al); s.vz += c.dir[1] * (1.7 - al); }
           if (live) { Snd.jump(); msEv('springs'); }
         }

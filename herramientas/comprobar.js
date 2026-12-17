@@ -30,5 +30,29 @@ try {
   else if (fs.readFileSync(ref, 'utf8').replace(/\r/g, '') !== txt) mal('Los hoyos generados han cambiado. Si es a propósito, borra herramientas/huella-hoyos.txt y vuelve a ejecutar esto.\nAntes:\n' + fs.readFileSync(ref, 'utf8') + 'Ahora:\n' + txt);
   else console.log('✔ Los hoyos se generan igual que antes (' + gen.G.TOTAL + ' hoyos)');
 } catch (e) { mal('No se pudieron generar los hoyos: ' + e.message); }
+try {
+  const portability = require(path.join(R, 'juego/js/04b-portabilidad.js'));
+  const original = { name: 'Ana', coins: 25, holes: { 1: { st: 3 } }, pid: 'private-id', ptoken: 'private-token', pcode: 'private-code', savedAt: 123 };
+  const archive = portability.create(original, new Date(0));
+  const payload = JSON.parse(archive);
+  if (payload.save.pid || payload.save.ptoken || payload.save.pcode || payload.save.savedAt) mal('La copia exportada incluye datos privados de cuenta');
+  const restored = portability.parse(archive, { pid: 'current-id', ptoken: 'current-token' }, x => x, new Date(1000));
+  if (restored.coins !== 25 || restored.holes[1].st !== 3 || restored.pid !== 'current-id' || restored.ptoken !== 'current-token' || restored.savedAt !== 1000) mal('La copia no se importa conservando la identidad de cuenta actual');
+  const polluted = '{"format":"hoyo2000-save","version":1,"save":{"coins":1,"holes":{},"__proto__":{"polluted":true}}}';
+  const safe = portability.parse(polluted, {}, x => x, new Date(0));
+  if ({}.polluted || Object.prototype.hasOwnProperty.call(safe, '__proto__')) mal('La importación no filtró una propiedad peligrosa');
+  console.log('✔ Las copias de partida exportan/importan progreso sin credenciales');
+} catch (e) { mal('Error en las pruebas de copia de partida: ' + e.message); }
+try {
+  const gen = require(path.join(R, 'juego/js/00-generacion-hoyos.js'));
+  const source = fs.readFileSync(path.join(R, 'juego/js/00b-progresion-carrera.js'), 'utf8');
+  const apply = vm.runInNewContext(source + '\napplyCareerProgression;', { G: gen.G });
+  const make = () => ({ blocks: [{ mover: { speed: 1 } }], spinners: [], plats: [], critters: [] });
+  const easy = apply(make(), 1), advanced = apply(make(), 10), lunar = apply(make(), 2431);
+  if (!(advanced.blocks[0].mover.speed > easy.blocks[0].mover.speed) || !(lunar.physics.gravity < easy.physics.gravity)) mal('La progresión no ajusta la dificultad y la física por mundo');
+  const repeat = apply(make(), 10);
+  if (repeat.blocks[0].mover.speed !== advanced.blocks[0].mover.speed || repeat.physics.gravity !== advanced.physics.gravity) mal('La progresión no es determinista');
+  console.log('✔ La progresión por mundo es determinista y ajusta motores/física');
+} catch (e) { mal('Error en las pruebas de progresión: ' + e.message); }
 if (fallos) { console.error('\n' + fallos + ' problema(s).'); process.exit(1); }
 console.log('\nTodo bien.');
